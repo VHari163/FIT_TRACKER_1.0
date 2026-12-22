@@ -4,6 +4,10 @@ const TrainersPage = {
 
   async load() {
     const user = FitTrackAPI.getCurrentUser();
+    const tbody = document.getElementById("trainersTbody");
+    const assignTbody = document.getElementById("assignmentsTbody");
+    if (tbody) tbody.innerHTML = App.skeletonTable(6, 4);
+    if (assignTbody) assignTbody.innerHTML = App.skeletonTable(5, 3);
     try {
       if (user?.role === "MEMBER") {
         this.trainers = await FitTrackAPI.trainers.getAll();

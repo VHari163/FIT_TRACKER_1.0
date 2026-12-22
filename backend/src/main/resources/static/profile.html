@@ -74,8 +74,8 @@
     </div>
   </div>
 
-  <script src="js/api.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/api.js?v=2"></script>
+  <script src="js/app.js?v=2"></script>
   <script>
     const currentUser = App.renderShell("profile", "My Profile");
 
@@ -114,26 +114,29 @@
 
     async function saveProfile(e) {
       e.preventDefault();
-      try {
-        const payload = {
-          name: document.getElementById("pName").value.trim(),
-          phone: document.getElementById("pPhone").value.trim() || null,
-          address: document.getElementById("pAddress").value.trim() || null,
-          height: document.getElementById("pHeight").value ? Number(document.getElementById("pHeight").value) : null,
-          weight: document.getElementById("pWeight").value ? Number(document.getElementById("pWeight").value) : null,
-          emergencyContact: document.getElementById("pEmergency").value.trim() || null,
-          availability: document.getElementById("pAvailability").value.trim() || null,
-          newPassword: document.getElementById("pPassword").value || null
-        };
-        const res = await FitTrackAPI.profile.update(currentUser.id, payload);
-        FitTrackAPI.setCurrentUser(res.user);
-        document.getElementById("pPassword").value = "";
-        App.toast("Profile updated successfully!");
-        App.renderShell("profile", "My Profile");
-        loadProfile();
-      } catch (err) {
-        App.toast(err.message, "error");
-      }
+      const btn = e.target.querySelector('button[type="submit"]');
+      await App.withLoading(btn, "Saving...", async () => {
+        try {
+          const payload = {
+            name: document.getElementById("pName").value.trim(),
+            phone: document.getElementById("pPhone").value.trim() || null,
+            address: document.getElementById("pAddress").value.trim() || null,
+            height: document.getElementById("pHeight").value ? Number(document.getElementById("pHeight").value) : null,
+            weight: document.getElementById("pWeight").value ? Number(document.getElementById("pWeight").value) : null,
+            emergencyContact: document.getElementById("pEmergency").value.trim() || null,
+            availability: document.getElementById("pAvailability").value.trim() || null,
+            newPassword: document.getElementById("pPassword").value || null
+          };
+          const res = await FitTrackAPI.profile.update(currentUser.id, payload);
+          FitTrackAPI.setCurrentUser(res.user);
+          document.getElementById("pPassword").value = "";
+          App.toast("Profile updated successfully!");
+          App.renderShell("profile", "My Profile");
+          loadProfile();
+        } catch (err) {
+          App.toast(err.message, "error");
+        }
+      });
     }
 
     loadProfile();

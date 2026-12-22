@@ -210,6 +210,44 @@ const App = {
     document.getElementById(id)?.classList.remove("open");
   },
 
+  skeletonKpis(count = 4) {
+    return `<div class="kpi-grid">${Array.from({ length: count }).map(() => `
+      <div class="kpi-card">
+        <div class="skeleton skeleton-line" style="width:45%;"></div>
+        <div class="skeleton skeleton-title"></div>
+      </div>`).join("")}</div>`;
+  },
+
+  skeletonTable(cols = 6, rows = 5) {
+    return Array.from({ length: rows }).map(() => `
+      <tr>${Array.from({ length: cols }).map(() => `<td><div class="skeleton skeleton-line" style="margin:0;"></div></td>`).join("")}</tr>
+    `).join("");
+  },
+
+  skeletonCards(count = 3) {
+    return Array.from({ length: count }).map(() => `
+      <div class="card card-body">
+        <div class="skeleton skeleton-title"></div>
+        <div class="skeleton skeleton-line"></div>
+        <div class="skeleton skeleton-line" style="width:75%;"></div>
+      </div>
+    `).join("");
+  },
+
+  async withLoading(btn, loadingText, fn) {
+    if (!btn) return fn();
+    const prevHtml = btn.innerHTML;
+    const prevDisabled = btn.disabled;
+    btn.disabled = true;
+    btn.innerHTML = `<span class="btn-spinner"></span><span>${loadingText}</span>`;
+    try {
+      return await fn();
+    } finally {
+      btn.disabled = prevDisabled;
+      btn.innerHTML = prevHtml;
+    }
+  },
+
   statusBadge(status) {
     const s = (status || "").toUpperCase();
     if (["ACTIVE", "PAID", "COMPLETED"].includes(s)) return `<span class="badge badge-success">${s}</span>`;

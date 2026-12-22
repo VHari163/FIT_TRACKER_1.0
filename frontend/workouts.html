@@ -69,8 +69,8 @@
     </div>
   </div>
 
-  <script src="js/api.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/api.js?v=2"></script>
+  <script src="js/app.js?v=2"></script>
   <script>
     const user = App.renderShell("workouts", "Workout Plans");
     if (user?.role === "MEMBER") {
@@ -79,6 +79,7 @@
     }
 
     async function renderWorkouts() {
+      document.getElementById("workoutsList").innerHTML = App.skeletonCards(2);
       try {
         const list = user?.role === "MEMBER"
           ? (user.referenceId ? await FitTrackAPI.workouts.getByMember(user.referenceId) : [])

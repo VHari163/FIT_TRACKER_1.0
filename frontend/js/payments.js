@@ -3,6 +3,8 @@ const PaymentsPage = {
 
   async load() {
     const user = FitTrackAPI.getCurrentUser();
+    const tbody = document.getElementById("paymentsTbody");
+    if (tbody) tbody.innerHTML = App.skeletonTable(9, 4);
     try {
       this.payments = user?.role === "MEMBER"
         ? (user.referenceId ? await FitTrackAPI.payments.getByMember(user.referenceId) : [])
@@ -62,21 +64,24 @@ const PaymentsPage = {
 
   async save(e) {
     e.preventDefault();
-    try {
-      await FitTrackAPI.payments.record({
-        memberId: Number(document.getElementById("payMember").value),
-        totalAmount: Number(document.getElementById("payTotal").value),
-        paidAmount: Number(document.getElementById("payPaid").value),
-        paymentDate: document.getElementById("payDate").value,
-        paymentMethod: document.getElementById("payMethod").value,
-        transactionReference: document.getElementById("payRef").value.trim() || ("TXN-" + Date.now().toString().slice(-6))
-      });
-      App.closeModal("paymentModal");
-      App.toast("Payment recorded in TiDB.");
-      await this.load();
-    } catch (err) {
-      App.toast(err.message, "error");
-    }
+    const btn = e.target.querySelector('button[type="submit"]');
+    await App.withLoading(btn, "Recording...", async () => {
+      try {
+        await FitTrackAPI.payments.record({
+          memberId: Number(document.getElementById("payMember").value),
+          totalAmount: Number(document.getElementById("payTotal").value),
+          paidAmount: Number(document.getElementById("payPaid").value),
+          paymentDate: document.getElementById("payDate").value,
+          paymentMethod: document.getElementById("payMethod").value,
+          transactionReference: document.getElementById("payRef").value.trim() || ("TXN-" + Date.now().toString().slice(-6))
+        });
+        App.closeModal("paymentModal");
+        App.toast("Payment recorded in TiDB.");
+        await this.load();
+      } catch (err) {
+        App.toast(err.message, "error");
+      }
+    });
   },
 
   async refund(id) {

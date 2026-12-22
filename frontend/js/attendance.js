@@ -4,6 +4,8 @@ const AttendancePage = {
   async load() {
     const user = FitTrackAPI.getCurrentUser();
     const dateFilter = document.getElementById("attDateFilter")?.value || "";
+    const tbody = document.getElementById("attendanceTbody");
+    if (tbody) tbody.innerHTML = App.skeletonTable(6, 4);
     try {
       if (user?.role === "MEMBER") {
         this.records = user.referenceId ? await FitTrackAPI.attendance.getByMember(user.referenceId) : [];
@@ -59,14 +61,17 @@ const AttendancePage = {
 
   async checkIn(e) {
     e.preventDefault();
-    try {
-      const memberId = Number(document.getElementById("checkInMember").value);
-      await FitTrackAPI.attendance.checkIn(memberId);
-      App.toast("Checked in successfully.");
-      await this.load();
-    } catch (err) {
-      App.toast(err.message, "error");
-    }
+    const btn = e.target.querySelector('button[type="submit"]');
+    await App.withLoading(btn, "Checking In...", async () => {
+      try {
+        const memberId = Number(document.getElementById("checkInMember").value);
+        await FitTrackAPI.attendance.checkIn(memberId);
+        App.toast("Checked in successfully.");
+        await this.load();
+      } catch (err) {
+        App.toast(err.message, "error");
+      }
+    });
   },
 
   async checkOut(id) {

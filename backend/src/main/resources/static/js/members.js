@@ -2,6 +2,8 @@ const MembersPage = {
   allMembers: [],
 
   async load() {
+    const tbody = document.getElementById("membersTbody");
+    if (tbody) tbody.innerHTML = App.skeletonTable(8, 5);
     try {
       this.allMembers = await FitTrackAPI.members.getAll();
       this.render();
@@ -88,35 +90,38 @@ const MembersPage = {
 
   async save(e) {
     e.preventDefault();
-    const id = document.getElementById("memberId").value;
-    const payload = {
-      name: document.getElementById("mName").value.trim(),
-      email: document.getElementById("mEmail").value.trim().toLowerCase(),
-      phone: document.getElementById("mPhone").value.trim(),
-      gender: document.getElementById("mGender").value,
-      dateOfBirth: document.getElementById("mDob").value || null,
-      address: document.getElementById("mAddress").value.trim() || null,
-      joiningDate: document.getElementById("mJoiningDate").value,
-      height: document.getElementById("mHeight").value ? Number(document.getElementById("mHeight").value) : null,
-      weight: document.getElementById("mWeight").value ? Number(document.getElementById("mWeight").value) : null,
-      emergencyContact: document.getElementById("mEmergency").value.trim() || null,
-      status: document.getElementById("mStatus").value,
-      password: document.getElementById("mPassword").value || null
-    };
+    const btn = e.target.querySelector('button[type="submit"]');
+    await App.withLoading(btn, "Saving...", async () => {
+      const id = document.getElementById("memberId").value;
+      const payload = {
+        name: document.getElementById("mName").value.trim(),
+        email: document.getElementById("mEmail").value.trim().toLowerCase(),
+        phone: document.getElementById("mPhone").value.trim(),
+        gender: document.getElementById("mGender").value,
+        dateOfBirth: document.getElementById("mDob").value || null,
+        address: document.getElementById("mAddress").value.trim() || null,
+        joiningDate: document.getElementById("mJoiningDate").value,
+        height: document.getElementById("mHeight").value ? Number(document.getElementById("mHeight").value) : null,
+        weight: document.getElementById("mWeight").value ? Number(document.getElementById("mWeight").value) : null,
+        emergencyContact: document.getElementById("mEmergency").value.trim() || null,
+        status: document.getElementById("mStatus").value,
+        password: document.getElementById("mPassword").value || null
+      };
 
-    try {
-      if (id) {
-        await FitTrackAPI.members.update(id, payload);
-        App.toast("Member updated in TiDB.");
-      } else {
-        await FitTrackAPI.members.create(payload);
-        App.toast("Member registered & login credentials created!");
+      try {
+        if (id) {
+          await FitTrackAPI.members.update(id, payload);
+          App.toast("Member updated in TiDB.");
+        } else {
+          await FitTrackAPI.members.create(payload);
+          App.toast("Member registered & login credentials created!");
+        }
+        App.closeModal("memberModal");
+        await this.load();
+      } catch (err) {
+        App.toast(err.message, "error");
       }
-      App.closeModal("memberModal");
-      await this.load();
-    } catch (err) {
-      App.toast(err.message, "error");
-    }
+    });
   },
 
   async deactivate(id) {

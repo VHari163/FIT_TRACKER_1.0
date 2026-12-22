@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sign In – FitTrack | PowerFit Fitness Center</title>
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=2">
 </head>
 <body>
   <div class="login-page">
@@ -67,22 +67,28 @@
     </section>
   </div>
 
-  <script src="js/api.js"></script>
+  <script src="js/api.js?v=2"></script>
   <script>
     document.getElementById("loginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const errBox = document.getElementById("loginError");
       const btn = document.getElementById("loginBtn");
+      const prevHtml = btn.innerHTML;
       errBox.style.display = "none";
       btn.disabled = true;
-      btn.textContent = "Verifying...";
+      btn.innerHTML = `<span class="btn-spinner"></span><span>Signing In...</span>`;
 
       const email = document.getElementById("email").value.trim().toLowerCase();
       const password = document.getElementById("password").value;
       const role = document.getElementById("roleSelect").value;
 
       try {
-        const user = await FitTrackAPI.auth.login(email, password, role);
+        const user = FitTrackAPI.auth?.login
+          ? await FitTrackAPI.auth.login(email, password, role)
+          : await FitTrackAPI.request("/auth/login", {
+              method: "POST",
+              body: JSON.stringify({ email, password, role })
+            });
         FitTrackAPI.setCurrentUser(user);
         window.location.href = "dashboard.html";
       } catch (err) {
@@ -90,7 +96,7 @@
         errBox.style.display = "block";
       } finally {
         btn.disabled = false;
-        btn.textContent = "Sign In";
+        btn.innerHTML = prevHtml;
       }
     });
   </script>
