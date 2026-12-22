@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reports & Analytics – FitTrack</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar" class="sidebar"></aside>
+    <div class="main-content">
+      <header id="topbar" class="topbar"></header>
+      <main class="page-body">
+        <div class="card">
+          <div class="card-header">
+            <div class="toolbar" style="width:100%;">
+              <div class="search-box">
+                <select id="reportType" class="form-control" onchange="renderReport()">
+                  <option value="active_members">Active Member Report</option>
+                  <option value="expired_memberships">Expired Membership Report</option>
+                  <option value="monthly_revenue">Monthly Revenue Report</option>
+                  <option value="pending_payments">Payment Pending Report</option>
+                  <option value="daily_attendance">Daily Attendance Report</option>
+                  <option value="trainer_members">Trainer-wise Member Report</option>
+                </select>
+              </div>
+              <div style="display:flex;gap:0.5rem;" class="no-print">
+                <button class="btn btn-secondary" onclick="exportCSV()">Export CSV</button>
+                <button class="btn btn-primary" onclick="window.print()">Print Report</button>
+              </div>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table id="reportTable">
+              <thead id="reportHead"></thead>
+              <tbody id="reportBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    App.renderShell("reports", "Reports & Analytics");
+
+    let currentHeaders = [];
+    let currentRows = [];
+
+    function renderReport() {
+      const db = FitTrackAPI.getDB();
+      const type = document.getElementById("reportType").value;
+
+      if (type === "active_members") {
+        currentHeaders = ["Member ID", "Name", "Email", "Phone", "Joining Date", "Status"];
+        currentRows = db.members.filter(m => m.status === "ACTIVE").map(m => [m.id, m.name, m.email, m.phone, m.joiningDate, m.status]);
+      } else if (type === "expired_memberships") {
+        currentHeaders = ["Membership ID", "Member", "Plan", "Expiry Date", "Status"];
+        currentRows = db.memberships.filter(ms => ms.status === "EXPIRED").map(ms => {
+          const m = db.members.find(x => x.id === ms.memberId);
+          const p = db.plans.find(x => x.id === ms.planId);
+          return [ms.id, m ? m.name : ms.memberId, p ? p.name : "-", ms.expiryDate, ms.status];
+        });
+      } else if (type === "monthly_revenue") {
+        currentHeaders = ["Payment ID", "Member", "Method", "Paid Amount", "Date", "Status"];
+        currentRows = db.payments.filter(p => p.status !== "REFUNDED").map(p => {
+          const m = db.members.find(x => x.id === p.memberId);
+          return [p.id, m ? m.name : p.memberId, p.method, App.formatINR(p.paidAmount), p.paymentDate, p.status];
+        });
+      } else if (type === "pending_payments") {
+        currentHeaders = ["Payment ID", "Member", "Total Fee", "Paid", "Remaining Balance", "Status"];
+        currentRows = db.payments.filter(p => p.balance > 0).map(p => {
+          const m = db.members.find(x => x.id === p.memberId);
+          return [p.id, m ? m.name : p.memberId, App.formatINR(p.totalAmount), App.formatINR(p.paidAmount), App.formatINR(p.balance), p.status];
+        });
+      } else if (type === "daily_attendance") {
+        currentHeaders = ["Member ID", "Member", "Date", "Check-In", "Check-Out"];
+        currentRows = db.attendance.map(a => {
+          const m = db.members.find(x => x.id === a.memberId);
+          return [a.memberId, m ? m.name : a.memberId, a.date, a.checkIn, a.checkOut || "In Gym"];
+        });
+      } else if (type === "trainer_members") {
+        currentHeaders = ["Trainer", "Specialization", "Assigned Member", "Start Date", "End Date", "Status"];
+        currentRows = db.assignments.map(a => {
+          const t = db.trainers.find(x => x.id === a.trainerId);
+          const m = db.members.find(x => x.id === a.memberId);
+          return [t ? t.name : a.trainerId, t ? t.specialization : "-", m ? m.name : a.memberId, a.startDate, a.endDate, a.status];
+        });
+      }
+
+      document.getElementById("reportHead").innerHTML = `<tr>${currentHeaders.map(h => `<th>${h}</th>`).join("")}</tr>`;
+      document.getElementById("reportBody").innerHTML = currentRows.length
+        ? currentRows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")
+        : `<tr><td colspan="${currentHeaders.length}" style="text-align:center;color:var(--text-secondary);padding:2rem;">No records for this report.</td></tr>`;
+    }
+
+    function exportCSV() {
+      const csv = [currentHeaders, ...currentRows]
+        .map(row => row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(","))
+        .join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `fittrack_${document.getElementById("reportType").value}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    renderReport();
+  </script>
+</body>
+</html>

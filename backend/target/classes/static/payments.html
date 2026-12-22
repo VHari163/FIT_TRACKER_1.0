@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Payments – FitTrack</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar" class="sidebar"></aside>
+    <div class="main-content">
+      <header id="topbar" class="topbar"></header>
+      <main class="page-body">
+        <div class="card">
+          <div class="card-header">
+            <div class="toolbar" style="width:100%;">
+              <div class="search-box">
+                <input type="text" id="paySearch" class="form-control" placeholder="Search by member, payment ID, or reference..." oninput="PaymentsPage.render()">
+              </div>
+              <button id="recordPayBtn" class="btn btn-primary" onclick="PaymentsPage.openRecordModal()">+ Record Payment</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Payment ID</th>
+                  <th>Member</th>
+                  <th>Total</th>
+                  <th>Paid</th>
+                  <th>Balance</th>
+                  <th>Method / Ref</th>
+                  <th>Date</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="paymentsTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Record Payment Modal -->
+  <div id="paymentModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Record Membership Payment</h3>
+        <button class="btn-icon" onclick="App.closeModal('paymentModal')">✕</button>
+      </div>
+      <form onsubmit="PaymentsPage.save(event)">
+        <div class="modal-body form-grid">
+          <div class="form-group">
+            <label>Member *</label>
+            <select id="payMember" class="form-control" required></select>
+          </div>
+          <div class="form-group">
+            <label>Payment Date *</label>
+            <input type="date" id="payDate" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label>Total Amount (₹) *</label>
+            <input type="number" id="payTotal" class="form-control" min="1" required>
+          </div>
+          <div class="form-group">
+            <label>Paid Amount (₹) *</label>
+            <input type="number" id="payPaid" class="form-control" min="1" required>
+          </div>
+          <div class="form-group">
+            <label>Payment Method *</label>
+            <select id="payMethod" class="form-control" required>
+              <option value="UPI">UPI</option>
+              <option value="Cash">Cash</option>
+              <option value="Debit Card">Debit Card</option>
+              <option value="Credit Card">Credit Card</option>
+              <option value="Bank Transfer">Bank Transfer</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Transaction Reference</label>
+            <input type="text" id="payRef" class="form-control" placeholder="e.g. UPI-99881234">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="App.closeModal('paymentModal')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Payment</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Receipt Modal -->
+  <div id="receiptModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Payment Receipt</h3>
+        <button class="btn-icon" onclick="App.closeModal('receiptModal')">✕</button>
+      </div>
+      <div class="modal-body" id="receiptBody"></div>
+      <div class="modal-footer no-print">
+        <button class="btn btn-secondary" onclick="App.closeModal('receiptModal')">Close</button>
+        <button class="btn btn-primary" onclick="window.print()">Print Receipt</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/payments.js"></script>
+  <script>
+    const user = App.renderShell("payments", "Payment Management");
+    if (user?.role === "MEMBER") {
+      document.getElementById("recordPayBtn").style.display = "none";
+    }
+    PaymentsPage.render();
+  </script>
+</body>
+</html>

@@ -1,0 +1,165 @@
+# FitTrack – Gym Management & Fitness Center Management System
+
+FitTrack is a full-stack Gym Management System built for **PowerFit Fitness Center** to centralize member registrations, membership plans, trainer assignments, daily attendance, payments, workout plans, and analytics reports.
+
+---
+
+## Technology Stack
+
+- **Frontend:** HTML5, CSS3, Vanilla JavaScript
+- **Backend:** Java 17, Spring Boot 3.3.5, Spring Web, Spring Data JPA, Hibernate, Jakarta Validation
+- **Database:** MySQL (`fittrack_db`)
+- **Architecture:** Layered REST API (`Controller -> Service -> Repository -> Database`)
+
+---
+
+## Project Structure
+
+```text
+fittrack/
+├── readme.in
+├── frontend/
+│   ├── index.html
+│   ├── login.html
+│   ├── dashboard.html
+│   ├── members.html
+│   ├── trainers.html
+│   ├── memberships.html
+│   ├── attendance.html
+│   ├── payments.html
+│   ├── workouts.html
+│   ├── reports.html
+│   ├── css/
+│   │   ├── style.css
+│   │   └── dashboard.css
+│   └── js/
+│       ├── api.js
+│       ├── app.js
+│       ├── members.js
+│       ├── trainers.js
+│       ├── attendance.js
+│       └── payments.js
+└── backend/
+    ├── pom.xml
+    └── src/main/
+        ├── resources/
+        │   ├── application.properties
+        │   └── schema.sql
+        └── java/com/fittrack/
+            ├── FitTrackApplication.java
+            ├── controller/
+            ├── service/
+            ├── repository/
+            ├── entity/
+            ├── dto/
+            └── exception/
+```
+
+---
+
+## User Roles
+
+1. **Admin / Gym Owner (`ADMIN`)** – Full access to dashboard KPIs, members, trainers, plans, memberships, attendance, payments, workouts, and reports.
+2. **Receptionist (`RECEPTIONIST`)** – Register members, manage memberships, record attendance check-in/check-out, and process payments.
+3. **Trainer (`TRAINER`)** – View assigned members and create/manage workout plans.
+4. **Gym Member (`MEMBER`)** – View personal profile, membership status, trainer details, attendance, payment history, and assigned workout plans.
+
+---
+
+## Database Setup (MySQL)
+
+The complete database schema and seed data are in `backend/src/main/resources/schema.sql`.
+
+### Tables (`fittrack_db`)
+- `users` – Login credentials and roles
+- `members` – Member profiles and body metrics
+- `trainers` – Trainer details and specializations
+- `membership_plans` – Monthly, Quarterly, Half-Yearly, Yearly, Premium plans
+- `memberships` – Member subscriptions and auto-calculated expiry dates
+- `trainer_assignments` – Primary trainer-member mappings
+- `attendance` – Daily check-in/check-out records with correction audit notes
+- `payments` – Payment history with partial-payment balance tracking and refund status
+- `workout_plans` – Trainer-created workout schedules
+- `workout_exercises` – Exercises inside each workout plan
+
+Run `backend/src/main/resources/schema.sql` in MySQL, and update credentials in `backend/src/main/resources/application.properties` if needed:
+
+```properties
+spring.datasource.url=jdbc:mysql://localhost:3306/fittrack_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+spring.datasource.username=root
+spring.datasource.password=root
+```
+
+---
+
+## How to Run
+
+### 1. Start the Spring Boot Backend
+```powershell
+cd backend
+mvn spring-boot:run
+```
+The REST API runs on `http://localhost:8080`.
+
+### 2. Open the Frontend
+Open `frontend/login.html` in your browser, or access `http://localhost:8080/login.html` directly from the running Spring Boot server. You can use the **Quick Demo Sign-In** buttons to preview the **Admin**, **Receptionist**, **Trainer**, and **Member** portals.
+
+---
+
+## Web Deployment (Docker / Cloud)
+
+The Spring Boot backend serves the frontend assets from `backend/src/main/resources/static/` so the entire full-stack app deploys as a single service.
+
+### Option A: Docker Compose (App + MySQL 8)
+```powershell
+docker compose up --build -d
+```
+Access the live app at `http://localhost:8080` and health check at `http://localhost:8080/api/health`.
+
+### Option B: Cloud Platforms (Render / Railway / Fly.io)
+Deploy using the root `Dockerfile` and set the following environment variables:
+- `PORT` (injected automatically by most platforms, defaults to `8080`)
+- `DB_URL` (e.g. `jdbc:mysql://<host>:<port>/<db>?useSSL=true&serverTimezone=UTC`)
+- `DB_USER`
+- `DB_PASSWORD`
+
+On first startup against an empty database, `DataInitializer` automatically seeds the 5 membership plans, 4 trainers, 4 sample members, and 4 demo user accounts.
+
+---
+
+## REST API Endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `POST` | `/api/auth/login` | Authenticate user |
+| `GET` | `/api/dashboard/stats` | Get dashboard metrics |
+| `POST` | `/api/members` | Register a new member |
+| `GET` | `/api/members` | List all members |
+| `GET` | `/api/members/{id}` | Get member by ID |
+| `PUT` | `/api/members/{id}` | Update member details |
+| `DELETE` | `/api/members/{id}` | Deactivate member (soft delete) |
+| `POST` | `/api/trainers` | Add a trainer |
+| `GET` | `/api/trainers` | List all trainers |
+| `PUT` | `/api/trainers/{id}` | Update trainer |
+| `DELETE` | `/api/trainers/{id}` | Deactivate trainer |
+| `POST` | `/api/trainers/assign` | Assign primary trainer to member |
+| `GET` | `/api/trainers/{id}/assignments` | Get trainer's assigned members |
+| `GET` | `/api/memberships/plans` | List membership plans |
+| `POST` | `/api/memberships/plans` | Create membership plan |
+| `PUT` | `/api/memberships/plans/{id}` | Update membership plan |
+| `DELETE` | `/api/memberships/plans/{id}` | Delete membership plan |
+| `POST` | `/api/memberships` | Create/renew membership (auto-calculates expiry) |
+| `GET` | `/api/memberships` | List all memberships |
+| `GET` | `/api/memberships/member/{memberId}` | Get memberships for a member |
+| `POST` | `/api/attendance/check-in` | Member check-in (requires active membership) |
+| `PUT` | `/api/attendance/{id}/check-out` | Member check-out |
+| `GET` | `/api/attendance/daily` | Daily attendance records |
+| `GET` | `/api/attendance/member/{memberId}` | Attendance history for a member |
+| `POST` | `/api/payments` | Record payment (supports partial payments) |
+| `GET` | `/api/payments` | List all payments |
+| `GET` | `/api/payments/member/{id}` | Member payment history |
+| `GET` | `/api/payments/pending` | Payments with pending balance |
+| `PUT` | `/api/payments/{id}/refund` | Mark payment as refunded |
+| `POST` | `/api/workouts` | Create workout plan with exercises |
+| `GET` | `/api/workouts` | List all workout plans |
+| `GET` | `/api/workouts/member/{id}` | View workout plans for a member |

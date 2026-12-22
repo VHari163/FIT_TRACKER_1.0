@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard – FitTrack</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar" class="sidebar"></aside>
+    <div class="main-content">
+      <header id="topbar" class="topbar"></header>
+      <main class="page-body" id="dashboardBody"></main>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    const user = App.renderShell("dashboard", "Dashboard", `
+      <button class="btn btn-secondary btn-sm" onclick="FitTrackAPI.resetDemo(); location.reload();">Reset Demo Data</button>
+    `);
+
+    if (user) {
+      const db = FitTrackAPI.getDB();
+      const body = document.getElementById("dashboardBody");
+
+      if (user.role === "ADMIN" || user.role === "RECEPTIONIST") {
+        const b = db.gymMetricsBaseline;
+        const activeMembers = db.members.filter(m => m.status === "ACTIVE").length;
+        const expiredMemberships = db.memberships.filter(m => m.status === "EXPIRED").length;
+        const pendingLocal = db.payments.reduce((acc, p) => acc + Number(p.balance || 0), 0);
+
+        body.innerHTML = `
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <span class="kpi-label">Total Members</span>
+              <span class="kpi-value">${b.totalMembersScale}</span>
+              <span class="kpi-sub">${db.members.length} sample records loaded</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Active Memberships</span>
+              <span class="kpi-value" style="color:var(--primary-hover);">${b.activeMembersScale}</span>
+              <span class="kpi-sub">${activeMembers} active in current list</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Expired Memberships</span>
+              <span class="kpi-value" style="color:var(--danger);">${b.expiredMembersScale}</span>
+              <span class="kpi-sub">${expiredMemberships} expired in current list</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Total Trainers</span>
+              <span class="kpi-value">${b.totalTrainersScale}</span>
+              <span class="kpi-sub">${db.trainers.length} active profiles loaded</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Today's Attendance</span>
+              <span class="kpi-value">${b.todaysAttendanceScale}</span>
+              <span class="kpi-sub">PowerFit daily check-ins</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Monthly Revenue</span>
+              <span class="kpi-value">${App.formatINR(b.monthlyRevenueScale)}</span>
+              <span class="kpi-sub">December 2026</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Pending Payments</span>
+              <span class="kpi-value" style="color:var(--accent);">${App.formatINR(b.pendingPaymentsScale)}</span>
+              <span class="kpi-sub">${App.formatINR(pendingLocal)} in sample invoices</span>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">Recently Registered Members</h2>
+                <a href="members.html" class="btn btn-secondary btn-sm">View All</a>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Name</th>
+                      <th>Joining Date</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${db.members.slice().reverse().slice(0, 5).map(m => `
+                      <tr>
+                        <td>#${m.id}</td>
+                        <td><strong>${m.name}</strong><br><small style="color:var(--text-secondary)">${m.phone}</small></td>
+                        <td>${m.joiningDate}</td>
+                        <td>${App.statusBadge(m.status)}</td>
+                      </tr>
+                    `).join("")}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">Recent Payments & Balances</h2>
+                <a href="payments.html" class="btn btn-secondary btn-sm">Manage Payments</a>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Member</th>
+                      <th>Paid</th>
+                      <th>Balance</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${db.payments.slice().reverse().slice(0, 5).map(p => {
+                      const mem = db.members.find(m => m.id === p.memberId);
+                      return `
+                        <tr>
+                          <td><strong>${mem ? mem.name : "Member #" + p.memberId}</strong><br><small style="color:var(--text-secondary)">${p.method} · ${p.paymentDate}</small></td>
+                          <td>${App.formatINR(p.paidAmount)}</td>
+                          <td>${App.formatINR(p.balance)}</td>
+                          <td>${App.statusBadge(p.status)}</td>
+                        </tr>
+                      `;
+                    }).join("")}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (user.role === "TRAINER") {
+        const trainerId = user.trainerId || 1;
+        const myAssignments = db.assignments.filter(a => a.trainerId === trainerId && a.status === "ACTIVE");
+        const myWorkouts = db.workouts.filter(w => w.trainerId === trainerId);
+        body.innerHTML = `
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <span class="kpi-label">Assigned Active Members</span>
+              <span class="kpi-value">${myAssignments.length}</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Workout Plans Created</span>
+              <span class="kpi-value">${myWorkouts.length}</span>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">My Assigned Members</h2>
+              <a href="workouts.html" class="btn btn-primary btn-sm">Create Workout Plan</a>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Member</th><th>Phone</th><th>Weight / Height</th><th>Assignment Period</th></tr></thead>
+                <tbody>
+                  ${myAssignments.map(a => {
+                    const m = db.members.find(x => x.id === a.memberId);
+                    return `<tr>
+                      <td><strong>${m?.name || "-"}</strong></td>
+                      <td>${m?.phone || "-"}</td>
+                      <td>${m?.weight || "-"} kg / ${m?.height || "-"} cm</td>
+                      <td>${a.startDate} → ${a.endDate}</td>
+                    </tr>`;
+                  }).join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      } else {
+        // MEMBER
+        const memberId = user.memberId || 101;
+        const member = db.members.find(m => m.id === memberId) || db.members[0];
+        const ms = db.memberships.find(x => x.memberId === member.id);
+        const plan = ms ? db.plans.find(p => p.id === ms.planId) : null;
+        const assign = db.assignments.find(a => a.memberId === member.id && a.status === "ACTIVE");
+        const trainer = assign ? db.trainers.find(t => t.id === assign.trainerId) : null;
+        const myAttendance = db.attendance.filter(a => a.memberId === member.id);
+
+        body.innerHTML = `
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <span class="kpi-label">Membership Status</span>
+              <span class="kpi-value" style="font-size:1.3rem;">${plan ? plan.name : "No Plan"}</span>
+              <span class="kpi-sub">Expires: ${ms ? ms.expiryDate : "N/A"}</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Assigned Trainer</span>
+              <span class="kpi-value" style="font-size:1.3rem;">${trainer ? trainer.name : "Unassigned"}</span>
+              <span class="kpi-sub">${trainer ? trainer.specialization : "Contact reception"}</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Total Check-Ins</span>
+              <span class="kpi-value">${myAttendance.length}</span>
+              <span class="kpi-sub">Recorded visits</span>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">My Profile Summary</h2>
+              <a href="workouts.html" class="btn btn-primary btn-sm">View My Workout Plan</a>
+            </div>
+            <div class="card-body form-grid">
+              <div><small style="color:var(--text-secondary)">Full Name</small><p><strong>${member.name}</strong></p></div>
+              <div><small style="color:var(--text-secondary)">Email</small><p><strong>${member.email}</strong></p></div>
+              <div><small style="color:var(--text-secondary)">Mobile</small><p><strong>${member.phone}</strong></p></div>
+              <div><small style="color:var(--text-secondary)">Height / Weight</small><p><strong>${member.height} cm / ${member.weight} kg</strong></p></div>
+            </div>
+          </div>
+        `;
+      }
+    }
+  </script>
+</body>
+</html>

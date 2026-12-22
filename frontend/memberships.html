@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Memberships & Plans – FitTrack</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar" class="sidebar"></aside>
+    <div class="main-content">
+      <header id="topbar" class="topbar"></header>
+      <main class="page-body">
+        <div class="toolbar">
+          <h2 class="card-title">Available Membership Plans</h2>
+          <div style="display:flex;gap:0.5rem;">
+            <button class="btn btn-secondary" onclick="openPlanModal()">+ New Plan</button>
+            <button class="btn btn-primary" onclick="openSubscribeModal()">+ Assign / Renew Membership</button>
+          </div>
+        </div>
+
+        <div id="plansGrid" class="plans-grid"></div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Member Subscriptions</h2>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Member</th>
+                  <th>Plan</th>
+                  <th>Start Date</th>
+                  <th>Expiry Date</th>
+                  <th>Price</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="subscriptionsTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Plan Modal -->
+  <div id="planModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="planModalTitle">Add Membership Plan</h3>
+        <button class="btn-icon" onclick="App.closeModal('planModal')">✕</button>
+      </div>
+      <form onsubmit="savePlan(event)">
+        <div class="modal-body form-grid">
+          <input type="hidden" id="planId">
+          <div class="form-group">
+            <label>Plan Name *</label>
+            <input type="text" id="pName" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label>Duration (Days) *</label>
+            <input type="number" id="pDuration" class="form-control" min="1" required>
+          </div>
+          <div class="form-group">
+            <label>Price (₹) *</label>
+            <input type="number" id="pPrice" class="form-control" min="0" required>
+          </div>
+          <div class="form-group" style="grid-column:1/-1;">
+            <label>Description</label>
+            <input type="text" id="pDesc" class="form-control">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="App.closeModal('planModal')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Plan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Assign Membership Modal -->
+  <div id="subscribeModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Assign / Renew Membership</h3>
+        <button class="btn-icon" onclick="App.closeModal('subscribeModal')">✕</button>
+      </div>
+      <form onsubmit="saveSubscription(event)">
+        <div class="modal-body form-grid">
+          <div class="form-group">
+            <label>Member *</label>
+            <select id="subMember" class="form-control" required></select>
+          </div>
+          <div class="form-group">
+            <label>Membership Plan *</label>
+            <select id="subPlan" class="form-control" onchange="updateExpiryPreview()" required></select>
+          </div>
+          <div class="form-group">
+            <label>Start Date *</label>
+            <input type="date" id="subStart" class="form-control" onchange="updateExpiryPreview()" required>
+          </div>
+          <div class="form-group">
+            <label>Calculated Expiry Date</label>
+            <input type="date" id="subExpiry" class="form-control" readonly style="background:#f1f5f9;">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="App.closeModal('subscribeModal')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Activate Membership</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    App.renderShell("memberships", "Memberships & Plans");
+
+    function renderAll() {
+      const db = FitTrackAPI.getDB();
+      const today = App.todayISO();
+
+      // Auto-mark expired memberships based on today's date
+      let changed = false;
+      db.memberships.forEach(ms => {
+        if (ms.expiryDate < today && ms.status === "ACTIVE") {
+          ms.status = "EXPIRED";
+          changed = true;
+        }
+      });
+      if (changed) FitTrackAPI.saveDB(db);
+
+      document.getElementById("plansGrid").innerHTML = db.plans.map(p => `
+        <div class="plan-card ${p.name === "Premium" ? "featured" : ""}">
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong style="font-size:1.05rem;">${p.name}</strong>
+              <span class="badge badge-neutral">${p.durationDays} Days</span>
+            </div>
+            <div class="plan-price" style="margin:0.5rem 0;">${App.formatINR(p.price)}</div>
+            <p style="font-size:0.82rem;color:var(--text-secondary);">${p.description || ""}</p>
+          </div>
+          <div style="display:flex;gap:0.4rem;">
+            <button class="btn btn-secondary btn-sm" onclick="editPlan(${p.id})">Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="deletePlan(${p.id})">Delete</button>
+          </div>
+        </div>
+      `).join("");
+
+      document.getElementById("subscriptionsTbody").innerHTML = db.memberships.slice().reverse().map(ms => {
+        const m = db.members.find(x => x.id === ms.memberId);
+        const p = db.plans.find(x => x.id === ms.planId);
+        return `
+          <tr>
+            <td>#${ms.id}</td>
+            <td><strong>${m ? m.name : "#" + ms.memberId}</strong></td>
+            <td>${p ? p.name : "-"}</td>
+            <td>${ms.startDate}</td>
+            <td>${ms.expiryDate}</td>
+            <td>${App.formatINR(ms.amount)}</td>
+            <td>${App.statusBadge(ms.status)}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function openPlanModal() {
+      document.getElementById("planModalTitle").textContent = "Add Membership Plan";
+      document.getElementById("planId").value = "";
+      document.getElementById("pName").value = "";
+      document.getElementById("pDuration").value = "";
+      document.getElementById("pPrice").value = "";
+      document.getElementById("pDesc").value = "";
+      App.openModal("planModal");
+    }
+
+    function editPlan(id) {
+      const db = FitTrackAPI.getDB();
+      const p = db.plans.find(x => x.id === id);
+      if (!p) return;
+      document.getElementById("planModalTitle").textContent = "Edit Membership Plan";
+      document.getElementById("planId").value = p.id;
+      document.getElementById("pName").value = p.name;
+      document.getElementById("pDuration").value = p.durationDays;
+      document.getElementById("pPrice").value = p.price;
+      document.getElementById("pDesc").value = p.description || "";
+      App.openModal("planModal");
+    }
+
+    function savePlan(e) {
+      e.preventDefault();
+      const db = FitTrackAPI.getDB();
+      const id = document.getElementById("planId").value;
+      const payload = {
+        id: id ? Number(id) : FitTrackAPI.nextId(db.plans),
+        name: document.getElementById("pName").value.trim(),
+        durationDays: Number(document.getElementById("pDuration").value),
+        price: Number(document.getElementById("pPrice").value),
+        description: document.getElementById("pDesc").value.trim()
+      };
+      if (id) {
+        const idx = db.plans.findIndex(x => x.id === Number(id));
+        db.plans[idx] = payload;
+        App.toast("Plan updated.");
+      } else {
+        db.plans.push(payload);
+        App.toast("Plan created.");
+      }
+      FitTrackAPI.saveDB(db);
+      App.closeModal("planModal");
+      renderAll();
+    }
+
+    function deletePlan(id) {
+      const db = FitTrackAPI.getDB();
+      db.plans = db.plans.filter(p => p.id !== id);
+      FitTrackAPI.saveDB(db);
+      App.toast("Plan removed.");
+      renderAll();
+    }
+
+    function openSubscribeModal() {
+      const db = FitTrackAPI.getDB();
+      document.getElementById("subMember").innerHTML = db.members.map(m => `<option value="${m.id}">${m.name} (#${m.id})</option>`).join("");
+      document.getElementById("subPlan").innerHTML = db.plans.map(p => `<option value="${p.id}">${p.name} – ${App.formatINR(p.price)} (${p.durationDays}d)</option>`).join("");
+      document.getElementById("subStart").value = App.todayISO();
+      updateExpiryPreview();
+      App.openModal("subscribeModal");
+    }
+
+    function updateExpiryPreview() {
+      const db = FitTrackAPI.getDB();
+      const planId = Number(document.getElementById("subPlan").value);
+      const start = document.getElementById("subStart").value;
+      const plan = db.plans.find(p => p.id === planId);
+      if (plan && start) {
+        document.getElementById("subExpiry").value = App.addDaysISO(start, plan.durationDays);
+      }
+    }
+
+    function saveSubscription(e) {
+      e.preventDefault();
+      const db = FitTrackAPI.getDB();
+      const memberId = Number(document.getElementById("subMember").value);
+      const planId = Number(document.getElementById("subPlan").value);
+      const plan = db.plans.find(p => p.id === planId);
+      const startDate = document.getElementById("subStart").value;
+      const expiryDate = App.addDaysISO(startDate, plan.durationDays);
+
+      db.memberships.push({
+        id: FitTrackAPI.nextId(db.memberships),
+        memberId,
+        planId,
+        startDate,
+        expiryDate,
+        amount: plan.price,
+        status: expiryDate >= App.todayISO() ? "ACTIVE" : "EXPIRED"
+      });
+      FitTrackAPI.saveDB(db);
+      App.closeModal("subscribeModal");
+      App.toast("Membership activated! Expiry: " + expiryDate);
+      renderAll();
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>

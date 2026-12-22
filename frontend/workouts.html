@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Workout Plans – FitTrack</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar" class="sidebar"></aside>
+    <div class="main-content">
+      <header id="topbar" class="topbar"></header>
+      <main class="page-body">
+        <div class="toolbar">
+          <h2 class="card-title">Assigned Workout Plans</h2>
+          <button id="createWorkoutBtn" class="btn btn-primary" onclick="openWorkoutModal()">+ Create Workout Plan</button>
+        </div>
+        <div id="workoutsList" class="grid-2"></div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Create Workout Modal -->
+  <div id="workoutModal" class="modal-backdrop">
+    <div class="modal" style="max-width:720px;">
+      <div class="modal-header">
+        <h3>Create Workout Plan</h3>
+        <button class="btn-icon" onclick="App.closeModal('workoutModal')">✕</button>
+      </div>
+      <form onsubmit="saveWorkout(event)">
+        <div class="modal-body" style="display:flex;flex-direction:column;gap:1rem;">
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Member *</label>
+              <select id="wMember" class="form-control" required></select>
+            </div>
+            <div class="form-group">
+              <label>Trainer *</label>
+              <select id="wTrainer" class="form-control" required></select>
+            </div>
+            <div class="form-group">
+              <label>Workout Name *</label>
+              <input type="text" id="wName" class="form-control" placeholder="e.g. Upper Body Strength" required>
+            </div>
+            <div class="form-group">
+              <label>Workout Date *</label>
+              <input type="date" id="wDate" class="form-control" required>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Trainer Instructions</label>
+            <input type="text" id="wInstructions" class="form-control" placeholder="Warmup, tempo, hydration notes...">
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+              <strong style="font-size:0.875rem;">Exercises</strong>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="addExerciseRow()">+ Add Exercise</button>
+            </div>
+            <div id="exerciseRows" style="display:flex;flex-direction:column;gap:0.5rem;"></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="App.closeModal('workoutModal')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Workout Plan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    const user = App.renderShell("workouts", "Workout Plans");
+    if (user?.role === "MEMBER") {
+      document.getElementById("createWorkoutBtn").style.display = "none";
+    }
+
+    function renderWorkouts() {
+      const db = FitTrackAPI.getDB();
+      let list = db.workouts.slice().reverse();
+      if (user?.role === "MEMBER" && user.memberId) {
+        list = list.filter(w => w.memberId === user.memberId);
+      }
+
+      document.getElementById("workoutsList").innerHTML = list.map(w => {
+        const m = db.members.find(x => x.id === w.memberId);
+        const t = db.trainers.find(x => x.id === w.trainerId);
+        return `
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">${w.name}</h3>
+                <small style="color:var(--text-secondary);">Member: <strong>${m ? m.name : "#" + w.memberId}</strong> · Trainer: ${t ? t.name : "-"} · ${w.workoutDate}</small>
+              </div>
+              <span class="badge badge-info">${w.exercises.length} Exercises</span>
+            </div>
+            <div class="card-body">
+              ${w.instructions ? `<p style="font-size:0.85rem;color:var(--text-secondary);margin-bottom:0.85rem;">${w.instructions}</p>` : ""}
+              <table>
+                <thead><tr><th>Exercise</th><th>Sets</th><th>Reps</th><th>Rest</th></tr></thead>
+                <tbody>
+                  ${w.exercises.map(ex => `
+                    <tr>
+                      <td><strong>${ex.name}</strong></td>
+                      <td>${ex.sets}</td>
+                      <td>${ex.reps}</td>
+                      <td>${ex.rest}</td>
+                    </tr>
+                  `).join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }).join("") || `<div class="card card-body">No workout plans assigned yet.</div>`;
+    }
+
+    function addExerciseRow(name = "", sets = 3, reps = 12, rest = "60s") {
+      const div = document.createElement("div");
+      div.style.cssText = "display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:0.5rem;align-items:center;";
+      div.innerHTML = `
+        <input type="text" class="form-control ex-name" placeholder="Exercise name" value="${name}" required>
+        <input type="number" class="form-control ex-sets" placeholder="Sets" value="${sets}" min="1" required>
+        <input type="number" class="form-control ex-reps" placeholder="Reps" value="${reps}" min="1" required>
+        <input type="text" class="form-control ex-rest" placeholder="Rest" value="${rest}" required>
+        <button type="button" class="btn-icon" onclick="this.parentElement.remove()">✕</button>
+      `;
+      document.getElementById("exerciseRows").appendChild(div);
+    }
+
+    function openWorkoutModal() {
+      const db = FitTrackAPI.getDB();
+      document.getElementById("wMember").innerHTML = db.members.map(m => `<option value="${m.id}">${m.name} (#${m.id})</option>`).join("");
+      document.getElementById("wTrainer").innerHTML = db.trainers.map(t => `<option value="${t.id}">${t.name}</option>`).join("");
+      document.getElementById("wDate").value = App.todayISO();
+      document.getElementById("exerciseRows").innerHTML = "";
+      addExerciseRow("Bench Press", 3, 12, "60s");
+      addExerciseRow("Squats", 3, 15, "90s");
+      App.openModal("workoutModal");
+    }
+
+    function saveWorkout(e) {
+      e.preventDefault();
+      const db = FitTrackAPI.getDB();
+      const rows = Array.from(document.getElementById("exerciseRows").children);
+      const exercises = rows.map(r => ({
+        name: r.querySelector(".ex-name").value.trim(),
+        sets: Number(r.querySelector(".ex-sets").value),
+        reps: Number(r.querySelector(".ex-reps").value),
+        rest: r.querySelector(".ex-rest").value.trim()
+      }));
+
+      db.workouts.push({
+        id: FitTrackAPI.nextId(db.workouts),
+        memberId: Number(document.getElementById("wMember").value),
+        trainerId: Number(document.getElementById("wTrainer").value),
+        name: document.getElementById("wName").value.trim(),
+        workoutDate: document.getElementById("wDate").value,
+        instructions: document.getElementById("wInstructions").value.trim(),
+        exercises
+      });
+      FitTrackAPI.saveDB(db);
+      App.closeModal("workoutModal");
+      App.toast("Workout plan created.");
+      renderWorkouts();
+    }
+
+    renderWorkouts();
+  </script>
+</body>
+</html>
