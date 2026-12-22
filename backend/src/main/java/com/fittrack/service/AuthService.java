@@ -16,13 +16,18 @@ public class AuthService {
     }
 
     public User login(LoginRequest request) {
-        User user = userRepository.findByEmail(request.getEmail())
+        User user = userRepository.findByEmail(request.getEmail().trim().toLowerCase())
                 .orElseThrow(() -> new BusinessRuleException("Invalid email or password"));
+
         if (!user.getPassword().equals(request.getPassword())) {
             throw new BusinessRuleException("Invalid email or password");
         }
+        if (request.getRole() != null && !request.getRole().isBlank()
+                && !user.getRole().name().equalsIgnoreCase(request.getRole().trim())) {
+            throw new BusinessRuleException("Role mismatch: this account is registered as " + user.getRole().name());
+        }
         if (!"ACTIVE".equalsIgnoreCase(user.getStatus())) {
-            throw new BusinessRuleException("User account is inactive");
+            throw new BusinessRuleException("User account is inactive. Contact administration.");
         }
         return user;
     }

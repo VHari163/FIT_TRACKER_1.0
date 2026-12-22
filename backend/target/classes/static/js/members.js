@@ -1,10 +1,22 @@
 const MembersPage = {
+  allMembers: [],
+
+  async load() {
+    try {
+      this.allMembers = await FitTrackAPI.members.getAll();
+      this.render();
+    } catch (err) {
+      App.toast(err.message, "error");
+    }
+  },
+
   render() {
-    const db = FitTrackAPI.getDB();
     const q = (document.getElementById("memberSearch")?.value || "").toLowerCase();
     const statusFilter = document.getElementById("statusFilter")?.value || "ALL";
+    const user = FitTrackAPI.getCurrentUser();
+    const canEdit = user && (user.role === "ADMIN" || user.role === "RECEPTIONIST");
 
-    const filtered = db.members.filter(m => {
+    const filtered = this.allMembers.filter(m => {
       const matchText =
         m.name.toLowerCase().includes(q) ||
         m.email.toLowerCase().includes(q) ||
@@ -16,29 +28,26 @@ const MembersPage = {
 
     const tbody = document.getElementById("membersTbody");
     if (!filtered.length) {
-      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--text-secondary);padding:2rem;">No members match your search.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--text-secondary);padding:2rem;">No members found.</td></tr>`;
       return;
     }
 
     tbody.innerHTML = filtered.map(m => `
       <tr>
         <td>#${m.id}</td>
-        <td>
-          <strong>${m.name}</strong><br>
-          <small style="color:var(--text-secondary)">${m.email}</small>
-        </td>
+        <td><strong>${m.name}</strong><br><small style="color:var(--text-secondary)">${m.email}</small></td>
         <td>${m.phone}</td>
         <td>${m.gender}</td>
         <td>${m.joiningDate}</td>
-        <td>${m.weight} kg / ${m.height} cm</td>
+        <td>${m.weight ?? "-"} kg / ${m.height ?? "-"} cm</td>
         <td>${App.statusBadge(m.status)}</td>
         <td>
-          <div style="display:flex;gap:0.4rem;">
-            <button class="btn btn-secondary btn-sm" onclick="MembersPage.openEdit(${m.id})">Edit</button>
-            <button class="btn ${m.status === "ACTIVE" ? "btn-danger" : "btn-primary"} btn-sm" onclick="MembersPage.toggleStatus(${m.id})">
-              ${m.status === "ACTIVE" ? "Deactivate" : "Activate"}
-            </button>
-          </div>
+          ${canEdit ? `
+            <div style="display:flex;gap:0.4rem;">
+              <button class="btn btn-secondary btn-sm" onclick="MembersPage.openEdit(${m.id})">Edit</button>
+              ${m.status === "ACTIVE" ? `<button class="btn btn-danger btn-sm" onclick="MembersPage.deactivate(${m.id})">Deactivate</button>` : ""}
+            </div>
+          ` : `<span style="color:var(--text-muted);font-size:0.8rem;">View Only</span>`}
         </td>
       </tr>
     `).join("");
@@ -50,12 +59,13 @@ const MembersPage = {
     document.getElementById("memberId").value = "";
     document.getElementById("mJoiningDate").value = App.todayISO();
     document.getElementById("mStatus").value = "ACTIVE";
+    document.getElementById("mPasswordGroup").style.display = "flex";
+    document.getElementById("mPassword").required = true;
     App.openModal("memberModal");
   },
 
   openEdit(id) {
-    const db = FitTrackAPI.getDB();
-    const m = db.members.find(x => x.id === id);
+    const m = this.allMembers.find(x => x.id === id);
     if (!m) return;
     document.getElementById("memberModalTitle").textContent = `Edit Member #${m.id}`;
     document.getElementById("memberId").value = m.id;
@@ -63,70 +73,59 @@ const MembersPage = {
     document.getElementById("mEmail").value = m.email;
     document.getElementById("mPhone").value = m.phone;
     document.getElementById("mGender").value = m.gender;
-    document.getElementById("mDob").value = m.dob || "";
+    document.getElementById("mDob").value = m.dateOfBirth || "";
     document.getElementById("mAddress").value = m.address || "";
     document.getElementById("mJoiningDate").value = m.joiningDate;
-    document.getElementById("mHeight").value = m.height || "";
-    document.getElementById("mWeight").value = m.weight || "";
+    document.getElementById("mHeight").value = m.height ?? "";
+    document.getElementById("mWeight").value = m.weight ?? "";
     document.getElementById("mEmergency").value = m.emergencyContact || "";
     document.getElementById("mStatus").value = m.status;
+    document.getElementById("mPassword").value = "";
+    document.getElementById("mPassword").required = false;
+    document.getElementById("mPasswordGroup").style.display = "flex";
     App.openModal("memberModal");
   },
 
-  save(e) {
+  async save(e) {
     e.preventDefault();
-    const db = FitTrackAPI.getDB();
     const id = document.getElementById("memberId").value;
-    const email = document.getElementById("mEmail").value.trim().toLowerCase();
-    const phone = document.getElementById("mPhone").value.trim();
-
-    if (!/^\d{10}$/.test(phone)) {
-      App.toast("Mobile number must be 10 digits.", "error");
-      return;
-    }
-
-    const duplicateEmail = db.members.find(m => m.email.toLowerCase() === email && String(m.id) !== String(id));
-    if (duplicateEmail) {
-      App.toast("Email already exists for another member.", "error");
-      return;
-    }
-
     const payload = {
-      id: id ? Number(id) : FitTrackAPI.nextId(db.members),
       name: document.getElementById("mName").value.trim(),
-      email,
-      phone,
+      email: document.getElementById("mEmail").value.trim().toLowerCase(),
+      phone: document.getElementById("mPhone").value.trim(),
       gender: document.getElementById("mGender").value,
-      dob: document.getElementById("mDob").value,
-      address: document.getElementById("mAddress").value.trim(),
+      dateOfBirth: document.getElementById("mDob").value || null,
+      address: document.getElementById("mAddress").value.trim() || null,
       joiningDate: document.getElementById("mJoiningDate").value,
-      height: Number(document.getElementById("mHeight").value || 0),
-      weight: Number(document.getElementById("mWeight").value || 0),
-      emergencyContact: document.getElementById("mEmergency").value.trim(),
-      status: document.getElementById("mStatus").value
+      height: document.getElementById("mHeight").value ? Number(document.getElementById("mHeight").value) : null,
+      weight: document.getElementById("mWeight").value ? Number(document.getElementById("mWeight").value) : null,
+      emergencyContact: document.getElementById("mEmergency").value.trim() || null,
+      status: document.getElementById("mStatus").value,
+      password: document.getElementById("mPassword").value || null
     };
 
-    if (id) {
-      const idx = db.members.findIndex(m => m.id === Number(id));
-      db.members[idx] = payload;
-      App.toast("Member updated successfully.");
-    } else {
-      db.members.push(payload);
-      App.toast("New member registered successfully.");
+    try {
+      if (id) {
+        await FitTrackAPI.members.update(id, payload);
+        App.toast("Member updated in TiDB.");
+      } else {
+        await FitTrackAPI.members.create(payload);
+        App.toast("Member registered & login credentials created!");
+      }
+      App.closeModal("memberModal");
+      await this.load();
+    } catch (err) {
+      App.toast(err.message, "error");
     }
-
-    FitTrackAPI.saveDB(db);
-    App.closeModal("memberModal");
-    this.render();
   },
 
-  toggleStatus(id) {
-    const db = FitTrackAPI.getDB();
-    const m = db.members.find(x => x.id === id);
-    if (!m) return;
-    m.status = m.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
-    FitTrackAPI.saveDB(db);
-    App.toast(`Member ${m.name} marked ${m.status}.`);
-    this.render();
+  async deactivate(id) {
+    try {
+      await FitTrackAPI.members.deactivate(id);
+      App.toast("Member deactivated.");
+      await this.load();
+    } catch (err) {
+      App.toast(err.message, "error");
+    }
   }
 };

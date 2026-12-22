@@ -1,5 +1,6 @@
 package com.fittrack.entity;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -44,6 +45,13 @@ public class Trainer {
 
     @Column(nullable = false, length = 20)
     private String status = "ACTIVE";
+
+    @Transient
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    private String password;
+
+    public String getPassword() { return password; }
+    public void setPassword(String password) { this.password = password; }
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }

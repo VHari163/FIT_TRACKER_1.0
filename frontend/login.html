@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Login – FitTrack | PowerFit Fitness Center</title>
+  <title>Sign In – FitTrack | PowerFit Fitness Center</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -14,7 +14,7 @@
         <span>FitTrack</span>
       </div>
       <div>
-        <h1>Smart Gym & Fitness Center Management</h1>
+        <h1>Smart Gym &amp; Fitness Center Management</h1>
         <p>Centralized operations for PowerFit Fitness Center — manage members, plans, trainers, attendance, payments, and workout schedules in one place.</p>
         <div class="login-stats">
           <div class="login-stat">
@@ -32,71 +32,66 @@
         </div>
       </div>
       <div style="font-size:0.8rem;color:#94a3b8;">
-        FitTrack v1.0 · Java Full Stack UI Preview
+        FitTrack · PowerFit Fitness Center
       </div>
     </section>
 
     <section class="login-form-wrap">
       <div class="login-card">
         <h2 style="font-size:1.6rem;font-weight:800;margin-bottom:0.35rem;">Welcome back</h2>
-        <p style="color:var(--text-secondary);font-size:0.9rem;margin-bottom:1.5rem;">Sign in to access your PowerFit portal.</p>
+        <p style="color:var(--text-secondary);font-size:0.9rem;margin-bottom:1.5rem;">Sign in with your registered PowerFit credentials.</p>
+
+        <div id="loginError" style="display:none;background:var(--danger-soft);color:#991b1b;padding:0.75rem 1rem;border-radius:var(--radius-sm);font-size:0.85rem;font-weight:600;margin-bottom:1rem;"></div>
 
         <form id="loginForm" style="display:flex;flex-direction:column;gap:1rem;">
           <div class="form-group">
             <label for="email">Email Address</label>
-            <input type="email" id="email" class="form-control" placeholder="admin@powerfit.in" required>
+            <input type="email" id="email" class="form-control" placeholder="you@powerfit.in" required>
           </div>
           <div class="form-group">
             <label for="password">Password</label>
-            <input type="password" id="password" class="form-control" placeholder="••••••••" value="fittrack123" required>
+            <input type="password" id="password" class="form-control" placeholder="Enter your password" required>
           </div>
           <div class="form-group">
             <label for="roleSelect">Role</label>
-            <select id="roleSelect" class="form-control">
+            <select id="roleSelect" class="form-control" required>
               <option value="ADMIN">Admin / Gym Owner</option>
               <option value="RECEPTIONIST">Receptionist</option>
               <option value="TRAINER">Trainer</option>
               <option value="MEMBER">Gym Member</option>
             </select>
           </div>
-          <button type="submit" class="btn btn-primary" style="width:100%;padding:0.75rem;">Sign In</button>
+          <button type="submit" id="loginBtn" class="btn btn-primary" style="width:100%;padding:0.75rem;">Sign In</button>
         </form>
-
-        <div class="demo-roles">
-          <div style="font-size:0.78rem;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.04em;">
-            Quick Demo Sign-In (UI Preview)
-          </div>
-          <div class="demo-roles-grid">
-            <button type="button" class="btn btn-secondary btn-sm" onclick="quickLogin('ADMIN')">Admin / Owner</button>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="quickLogin('RECEPTIONIST')">Receptionist</button>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="quickLogin('TRAINER')">Trainer (Arjun)</button>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="quickLogin('MEMBER')">Member (Rahul)</button>
-          </div>
-        </div>
       </div>
     </section>
   </div>
 
   <script src="js/api.js"></script>
   <script>
-    function quickLogin(role) {
-      const db = FitTrackAPI.getDB();
-      const user = db.users.find(u => u.role === role) || db.users[0];
-      FitTrackAPI.setCurrentUser(user);
-      window.location.href = "dashboard.html";
-    }
-
-    document.getElementById("loginForm").addEventListener("submit", (e) => {
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
+      const errBox = document.getElementById("loginError");
+      const btn = document.getElementById("loginBtn");
+      errBox.style.display = "none";
+      btn.disabled = true;
+      btn.textContent = "Verifying...";
+
       const email = document.getElementById("email").value.trim().toLowerCase();
+      const password = document.getElementById("password").value;
       const role = document.getElementById("roleSelect").value;
-      const db = FitTrackAPI.getDB();
-      let user = db.users.find(u => u.email.toLowerCase() === email);
-      if (!user) {
-        user = { id: 99, name: email.split("@")[0], email, role };
+
+      try {
+        const user = await FitTrackAPI.auth.login(email, password, role);
+        FitTrackAPI.setCurrentUser(user);
+        window.location.href = "dashboard.html";
+      } catch (err) {
+        errBox.textContent = err.message || "Invalid email, password, or role.";
+        errBox.style.display = "block";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Sign In";
       }
-      FitTrackAPI.setCurrentUser(user);
-      window.location.href = "dashboard.html";
     });
   </script>
 </body>

@@ -51,4 +51,14 @@ public class TrainerController {
     public ResponseEntity<List<TrainerAssignment>> getTrainerAssignments(@PathVariable Long id) {
         return ResponseEntity.ok(trainerService.getAssignmentsByTrainer(id));
     }
+
+    @GetMapping("/assignments")
+    public ResponseEntity<List<TrainerAssignment>> getAllAssignments() {
+        return ResponseEntity.ok(trainerService.getAllAssignments());
+    }
+
+    @GetMapping("/assignments/member/{memberId}")
+    public ResponseEntity<List<TrainerAssignment>> getMemberAssignments(@PathVariable Long memberId) {
+        return ResponseEntity.ok(trainerService.getAssignmentsByMember(memberId));
+    }
 }

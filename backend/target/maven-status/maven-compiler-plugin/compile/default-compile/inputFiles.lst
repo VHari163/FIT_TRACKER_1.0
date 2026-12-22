@@ -6,12 +6,14 @@ C:\Users\vinay\.gemini\antigravity\scratch\fittrack\backend\src\main\java\com\fi
 C:\Users\vinay\.gemini\antigravity\scratch\fittrack\backend\src\main\java\com\fittrack\controller\MemberController.java
 C:\Users\vinay\.gemini\antigravity\scratch\fittrack\backend\src\main\java\com\fittrack\controller\MembershipController.java
 C:\Users\vinay\.gemini\antigravity\scratch\fittrack\backend\src\main\java\com\fittrack\controller\PaymentController.java
+C:\Users\vinay\.gemini\antigravity\scratch\fittrack\backend\src\main\java\com\fittrack\controller\ProfileController.java
 C:\Users\vinay\.gemini\antigravity\scratch\fittrack\backend\src\main\java\com\fittrack\controller\TrainerController.java
 C:\Users\vinay\.gemini\antigravity\scratch\fittrack\backend\src\main\java\com\fittrack\controller\WorkoutController.java
 C:\Users\vinay\.gemini\antigravity\scratch\fittrack\backend\src\main\java\com\fittrack\dto\DashboardStatsDto.java
 C:\Users\vinay\.gemini\antigravity\scratch\fittrack\backend\src\main\java\com\fittrack\dto\LoginRequest.java
 C:\Users\vinay\.gemini\antigravity\scratch\fittrack\backend\src\main\java\com\fittrack\dto\MembershipRequest.java
 C:\Users\vinay\.gemini\antigravity\scratch\fittrack\backend\src\main\java\com\fittrack\dto\PaymentRequest.java
+C:\Users\vinay\.gemini\antigravity\scratch\fittrack\backend\src\main\java\com\fittrack\dto\ProfileUpdateRequest.java
 C:\Users\vinay\.gemini\antigravity\scratch\fittrack\backend\src\main\java\com\fittrack\dto\TrainerAssignmentRequest.java
 C:\Users\vinay\.gemini\antigravity\scratch\fittrack\backend\src\main\java\com\fittrack\dto\WorkoutPlanRequest.java
 C:\Users\vinay\.gemini\antigravity\scratch\fittrack\backend\src\main\java\com\fittrack\entity\Attendance.java

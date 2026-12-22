@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Profile – FitTrack</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar" class="sidebar"></aside>
+    <div class="main-content">
+      <header id="topbar" class="topbar"></header>
+      <main class="page-body">
+        <div class="card">
+          <div class="card-body" style="display:flex;align-items:center;gap:1.1rem;flex-wrap:wrap;">
+            <div id="profileAvatar" style="width:64px;height:64px;border-radius:50%;background:var(--primary);color:#0f172a;display:grid;place-items:center;font-size:1.5rem;font-weight:800;"></div>
+            <div>
+              <h2 id="profileHeaderName" style="font-size:1.45rem;font-weight:800;">Loading...</h2>
+              <div style="display:flex;align-items:center;gap:0.6rem;margin-top:0.25rem;">
+                <span id="profileEmail" style="color:var(--text-secondary);font-size:0.9rem;"></span>
+                <span id="profileRoleBadge" class="badge badge-info"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">Update Profile Details</h3>
+          </div>
+          <form id="profileForm" class="card-body" onsubmit="saveProfile(event)" style="display:flex;flex-direction:column;gap:1rem;">
+            <div class="form-grid">
+              <div class="form-group">
+                <label>Full Name *</label>
+                <input type="text" id="pName" class="form-control" required>
+              </div>
+              <div class="form-group" id="phoneGroup">
+                <label>Mobile Number</label>
+                <input type="tel" id="pPhone" class="form-control">
+              </div>
+              <div class="form-group member-only">
+                <label>Height (cm)</label>
+                <input type="number" step="0.1" id="pHeight" class="form-control">
+              </div>
+              <div class="form-group member-only">
+                <label>Weight (kg)</label>
+                <input type="number" step="0.1" id="pWeight" class="form-control">
+              </div>
+              <div class="form-group member-only">
+                <label>Emergency Contact</label>
+                <input type="tel" id="pEmergency" class="form-control">
+              </div>
+              <div class="form-group member-only" style="grid-column:1/-1;">
+                <label>Address</label>
+                <input type="text" id="pAddress" class="form-control">
+              </div>
+              <div class="form-group trainer-only">
+                <label>Availability</label>
+                <input type="text" id="pAvailability" class="form-control" placeholder="06:00 AM - 02:00 PM">
+              </div>
+              <div class="form-group">
+                <label>New Password (leave blank to keep current)</label>
+                <input type="password" id="pPassword" class="form-control" placeholder="••••••••">
+              </div>
+            </div>
+            <div>
+              <button type="submit" class="btn btn-primary">Save Changes</button>
+            </div>
+          </form>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    const currentUser = App.renderShell("profile", "My Profile");
+
+    async function loadProfile() {
+      if (!currentUser) return;
+      try {
+        const data = await FitTrackAPI.profile.get(currentUser.id);
+        const u = data.user;
+        const initials = (u.name || "U").split(" ").map(p => p[0]).join("").slice(0, 2).toUpperCase();
+        document.getElementById("profileAvatar").textContent = initials;
+        document.getElementById("profileHeaderName").textContent = u.name;
+        document.getElementById("profileEmail").textContent = u.email;
+        document.getElementById("profileRoleBadge").textContent = u.role;
+        document.getElementById("pName").value = u.name || "";
+
+        const isMember = u.role === "MEMBER";
+        const isTrainer = u.role === "TRAINER";
+        document.querySelectorAll(".member-only").forEach(el => el.style.display = isMember ? "flex" : "none");
+        document.querySelectorAll(".trainer-only").forEach(el => el.style.display = isTrainer ? "flex" : "none");
+        document.getElementById("phoneGroup").style.display = (isMember || isTrainer) ? "flex" : "none";
+
+        if (isMember && data.member) {
+          document.getElementById("pPhone").value = data.member.phone || "";
+          document.getElementById("pHeight").value = data.member.height ?? "";
+          document.getElementById("pWeight").value = data.member.weight ?? "";
+          document.getElementById("pEmergency").value = data.member.emergencyContact || "";
+          document.getElementById("pAddress").value = data.member.address || "";
+        } else if (isTrainer && data.trainer) {
+          document.getElementById("pPhone").value = data.trainer.phone || "";
+          document.getElementById("pAvailability").value = data.trainer.availability || "";
+        }
+      } catch (err) {
+        App.toast(err.message, "error");
+      }
+    }
+
+    async function saveProfile(e) {
+      e.preventDefault();
+      try {
+        const payload = {
+          name: document.getElementById("pName").value.trim(),
+          phone: document.getElementById("pPhone").value.trim() || null,
+          address: document.getElementById("pAddress").value.trim() || null,
+          height: document.getElementById("pHeight").value ? Number(document.getElementById("pHeight").value) : null,
+          weight: document.getElementById("pWeight").value ? Number(document.getElementById("pWeight").value) : null,
+          emergencyContact: document.getElementById("pEmergency").value.trim() || null,
+          availability: document.getElementById("pAvailability").value.trim() || null,
+          newPassword: document.getElementById("pPassword").value || null
+        };
+        const res = await FitTrackAPI.profile.update(currentUser.id, payload);
+        FitTrackAPI.setCurrentUser(res.user);
+        document.getElementById("pPassword").value = "";
+        App.toast("Profile updated successfully!");
+        App.renderShell("profile", "My Profile");
+        loadProfile();
+      } catch (err) {
+        App.toast(err.message, "error");
+      }
+    }
+
+    loadProfile();
+  </script>
+</body>
+</html>

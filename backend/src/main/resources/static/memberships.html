@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Memberships & Plans – FitTrack</title>
+  <title>Memberships &amp; Plans – FitTrack</title>
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/dashboard.css">
 </head>
@@ -15,7 +15,7 @@
       <main class="page-body">
         <div class="toolbar">
           <h2 class="card-title">Available Membership Plans</h2>
-          <div style="display:flex;gap:0.5rem;">
+          <div id="planStaffActions" style="display:flex;gap:0.5rem;">
             <button class="btn btn-secondary" onclick="openPlanModal()">+ New Plan</button>
             <button class="btn btn-primary" onclick="openSubscribeModal()">+ Assign / Renew Membership</button>
           </div>
@@ -25,7 +25,7 @@
 
         <div class="card">
           <div class="card-header">
-            <h2 class="card-title">Member Subscriptions</h2>
+            <h2 id="subSectionTitle" class="card-title">Member Subscriptions</h2>
           </div>
           <div class="table-wrap">
             <table>
@@ -106,7 +106,7 @@
           </div>
           <div class="form-group">
             <label>Calculated Expiry Date</label>
-            <input type="date" id="subExpiry" class="form-control" readonly style="background:#f1f5f9;">
+            <input type="date" id="subExpiry" class="form-control" readonly>
           </div>
         </div>
         <div class="modal-footer">
@@ -120,54 +120,55 @@
   <script src="js/api.js"></script>
   <script src="js/app.js"></script>
   <script>
-    App.renderShell("memberships", "Memberships & Plans");
+    const user = App.renderShell("memberships", "Memberships & Plans");
+    const isMember = user?.role === "MEMBER";
+    if (isMember) {
+      document.getElementById("planStaffActions").style.display = "none";
+      document.getElementById("subSectionTitle").textContent = "My Subscriptions";
+    }
 
-    function renderAll() {
-      const db = FitTrackAPI.getDB();
-      const today = App.todayISO();
+    let plansCache = [];
 
-      // Auto-mark expired memberships based on today's date
-      let changed = false;
-      db.memberships.forEach(ms => {
-        if (ms.expiryDate < today && ms.status === "ACTIVE") {
-          ms.status = "EXPIRED";
-          changed = true;
-        }
-      });
-      if (changed) FitTrackAPI.saveDB(db);
+    async function renderAll() {
+      try {
+        plansCache = await FitTrackAPI.memberships.getPlans();
+        const subs = isMember
+          ? (user.referenceId ? await FitTrackAPI.memberships.getByMember(user.referenceId) : [])
+          : await FitTrackAPI.memberships.getAll();
 
-      document.getElementById("plansGrid").innerHTML = db.plans.map(p => `
-        <div class="plan-card ${p.name === "Premium" ? "featured" : ""}">
-          <div>
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong style="font-size:1.05rem;">${p.name}</strong>
-              <span class="badge badge-neutral">${p.durationDays} Days</span>
+        document.getElementById("plansGrid").innerHTML = plansCache.map(p => `
+          <div class="plan-card ${p.name === "Premium" ? "featured" : ""}">
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <strong style="font-size:1.05rem;">${p.name}</strong>
+                <span class="badge badge-neutral">${p.durationDays} Days</span>
+              </div>
+              <div class="plan-price" style="margin:0.5rem 0;">${App.formatINR(p.price)}</div>
+              <p style="font-size:0.82rem;color:var(--text-secondary);">${p.description || ""}</p>
             </div>
-            <div class="plan-price" style="margin:0.5rem 0;">${App.formatINR(p.price)}</div>
-            <p style="font-size:0.82rem;color:var(--text-secondary);">${p.description || ""}</p>
+            ${!isMember ? `
+              <div style="display:flex;gap:0.4rem;">
+                <button class="btn btn-secondary btn-sm" onclick="editPlan(${p.id})">Edit</button>
+                <button class="btn btn-danger btn-sm" onclick="deletePlan(${p.id})">Delete</button>
+              </div>
+            ` : ""}
           </div>
-          <div style="display:flex;gap:0.4rem;">
-            <button class="btn btn-secondary btn-sm" onclick="editPlan(${p.id})">Edit</button>
-            <button class="btn btn-danger btn-sm" onclick="deletePlan(${p.id})">Delete</button>
-          </div>
-        </div>
-      `).join("");
+        `).join("");
 
-      document.getElementById("subscriptionsTbody").innerHTML = db.memberships.slice().reverse().map(ms => {
-        const m = db.members.find(x => x.id === ms.memberId);
-        const p = db.plans.find(x => x.id === ms.planId);
-        return `
+        document.getElementById("subscriptionsTbody").innerHTML = subs.slice().reverse().map(ms => `
           <tr>
             <td>#${ms.id}</td>
-            <td><strong>${m ? m.name : "#" + ms.memberId}</strong></td>
-            <td>${p ? p.name : "-"}</td>
+            <td><strong>${ms.member?.name || "-"}</strong></td>
+            <td>${ms.plan?.name || "-"}</td>
             <td>${ms.startDate}</td>
             <td>${ms.expiryDate}</td>
             <td>${App.formatINR(ms.amount)}</td>
             <td>${App.statusBadge(ms.status)}</td>
           </tr>
-        `;
-      }).join("");
+        `).join("") || `<tr><td colspan="7" style="text-align:center;color:var(--text-secondary);padding:1.5rem;">No subscriptions found.</td></tr>`;
+      } catch (err) {
+        App.toast(err.message, "error");
+      }
     }
 
     function openPlanModal() {
@@ -181,8 +182,7 @@
     }
 
     function editPlan(id) {
-      const db = FitTrackAPI.getDB();
-      const p = db.plans.find(x => x.id === id);
+      const p = plansCache.find(x => x.id === id);
       if (!p) return;
       document.getElementById("planModalTitle").textContent = "Edit Membership Plan";
       document.getElementById("planId").value = p.id;
@@ -193,79 +193,76 @@
       App.openModal("planModal");
     }
 
-    function savePlan(e) {
+    async function savePlan(e) {
       e.preventDefault();
-      const db = FitTrackAPI.getDB();
       const id = document.getElementById("planId").value;
       const payload = {
-        id: id ? Number(id) : FitTrackAPI.nextId(db.plans),
         name: document.getElementById("pName").value.trim(),
         durationDays: Number(document.getElementById("pDuration").value),
         price: Number(document.getElementById("pPrice").value),
         description: document.getElementById("pDesc").value.trim()
       };
-      if (id) {
-        const idx = db.plans.findIndex(x => x.id === Number(id));
-        db.plans[idx] = payload;
-        App.toast("Plan updated.");
-      } else {
-        db.plans.push(payload);
-        App.toast("Plan created.");
+      try {
+        if (id) {
+          await FitTrackAPI.memberships.updatePlan(id, payload);
+          App.toast("Plan updated.");
+        } else {
+          await FitTrackAPI.memberships.createPlan(payload);
+          App.toast("Plan created.");
+        }
+        App.closeModal("planModal");
+        renderAll();
+      } catch (err) {
+        App.toast(err.message, "error");
       }
-      FitTrackAPI.saveDB(db);
-      App.closeModal("planModal");
-      renderAll();
     }
 
-    function deletePlan(id) {
-      const db = FitTrackAPI.getDB();
-      db.plans = db.plans.filter(p => p.id !== id);
-      FitTrackAPI.saveDB(db);
-      App.toast("Plan removed.");
-      renderAll();
+    async function deletePlan(id) {
+      try {
+        await FitTrackAPI.memberships.deletePlan(id);
+        App.toast("Plan removed.");
+        renderAll();
+      } catch (err) {
+        App.toast(err.message, "error");
+      }
     }
 
-    function openSubscribeModal() {
-      const db = FitTrackAPI.getDB();
-      document.getElementById("subMember").innerHTML = db.members.map(m => `<option value="${m.id}">${m.name} (#${m.id})</option>`).join("");
-      document.getElementById("subPlan").innerHTML = db.plans.map(p => `<option value="${p.id}">${p.name} – ${App.formatINR(p.price)} (${p.durationDays}d)</option>`).join("");
-      document.getElementById("subStart").value = App.todayISO();
-      updateExpiryPreview();
-      App.openModal("subscribeModal");
+    async function openSubscribeModal() {
+      try {
+        const members = await FitTrackAPI.members.getAll();
+        document.getElementById("subMember").innerHTML = members.map(m => `<option value="${m.id}">${m.name} (#${m.id})</option>`).join("");
+        document.getElementById("subPlan").innerHTML = plansCache.map(p => `<option value="${p.id}">${p.name} – ${App.formatINR(p.price)} (${p.durationDays}d)</option>`).join("");
+        document.getElementById("subStart").value = App.todayISO();
+        updateExpiryPreview();
+        App.openModal("subscribeModal");
+      } catch (err) {
+        App.toast(err.message, "error");
+      }
     }
 
     function updateExpiryPreview() {
-      const db = FitTrackAPI.getDB();
       const planId = Number(document.getElementById("subPlan").value);
       const start = document.getElementById("subStart").value;
-      const plan = db.plans.find(p => p.id === planId);
+      const plan = plansCache.find(p => p.id === planId);
       if (plan && start) {
         document.getElementById("subExpiry").value = App.addDaysISO(start, plan.durationDays);
       }
     }
 
-    function saveSubscription(e) {
+    async function saveSubscription(e) {
       e.preventDefault();
-      const db = FitTrackAPI.getDB();
-      const memberId = Number(document.getElementById("subMember").value);
-      const planId = Number(document.getElementById("subPlan").value);
-      const plan = db.plans.find(p => p.id === planId);
-      const startDate = document.getElementById("subStart").value;
-      const expiryDate = App.addDaysISO(startDate, plan.durationDays);
-
-      db.memberships.push({
-        id: FitTrackAPI.nextId(db.memberships),
-        memberId,
-        planId,
-        startDate,
-        expiryDate,
-        amount: plan.price,
-        status: expiryDate >= App.todayISO() ? "ACTIVE" : "EXPIRED"
-      });
-      FitTrackAPI.saveDB(db);
-      App.closeModal("subscribeModal");
-      App.toast("Membership activated! Expiry: " + expiryDate);
-      renderAll();
+      try {
+        const res = await FitTrackAPI.memberships.create({
+          memberId: Number(document.getElementById("subMember").value),
+          planId: Number(document.getElementById("subPlan").value),
+          startDate: document.getElementById("subStart").value
+        });
+        App.closeModal("subscribeModal");
+        App.toast("Membership activated! Expiry: " + res.expiryDate);
+        renderAll();
+      } catch (err) {
+        App.toast(err.message, "error");
+      }
     }
 
     renderAll();

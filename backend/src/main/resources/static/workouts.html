@@ -14,7 +14,7 @@
       <header id="topbar" class="topbar"></header>
       <main class="page-body">
         <div class="toolbar">
-          <h2 class="card-title">Assigned Workout Plans</h2>
+          <h2 id="workoutsTitle" class="card-title">Assigned Workout Plans</h2>
           <button id="createWorkoutBtn" class="btn btn-primary" onclick="openWorkoutModal()">+ Create Workout Plan</button>
         </div>
         <div id="workoutsList" class="grid-2"></div>
@@ -75,46 +75,45 @@
     const user = App.renderShell("workouts", "Workout Plans");
     if (user?.role === "MEMBER") {
       document.getElementById("createWorkoutBtn").style.display = "none";
+      document.getElementById("workoutsTitle").textContent = "My Workout Plans";
     }
 
-    function renderWorkouts() {
-      const db = FitTrackAPI.getDB();
-      let list = db.workouts.slice().reverse();
-      if (user?.role === "MEMBER" && user.memberId) {
-        list = list.filter(w => w.memberId === user.memberId);
-      }
+    async function renderWorkouts() {
+      try {
+        const list = user?.role === "MEMBER"
+          ? (user.referenceId ? await FitTrackAPI.workouts.getByMember(user.referenceId) : [])
+          : await FitTrackAPI.workouts.getAll();
 
-      document.getElementById("workoutsList").innerHTML = list.map(w => {
-        const m = db.members.find(x => x.id === w.memberId);
-        const t = db.trainers.find(x => x.id === w.trainerId);
-        return `
+        document.getElementById("workoutsList").innerHTML = list.slice().reverse().map(w => `
           <div class="card">
             <div class="card-header">
               <div>
-                <h3 class="card-title">${w.name}</h3>
-                <small style="color:var(--text-secondary);">Member: <strong>${m ? m.name : "#" + w.memberId}</strong> · Trainer: ${t ? t.name : "-"} · ${w.workoutDate}</small>
+                <h3 class="card-title">${w.workoutName}</h3>
+                <small style="color:var(--text-secondary);">Member: <strong>${w.member?.name || "-"}</strong> · Trainer: ${w.trainer?.name || "-"} · ${w.workoutDate}</small>
               </div>
-              <span class="badge badge-info">${w.exercises.length} Exercises</span>
+              <span class="badge badge-info">${(w.exercises || []).length} Exercises</span>
             </div>
             <div class="card-body">
               ${w.instructions ? `<p style="font-size:0.85rem;color:var(--text-secondary);margin-bottom:0.85rem;">${w.instructions}</p>` : ""}
               <table>
                 <thead><tr><th>Exercise</th><th>Sets</th><th>Reps</th><th>Rest</th></tr></thead>
                 <tbody>
-                  ${w.exercises.map(ex => `
+                  ${(w.exercises || []).map(ex => `
                     <tr>
-                      <td><strong>${ex.name}</strong></td>
+                      <td><strong>${ex.exerciseName}</strong></td>
                       <td>${ex.sets}</td>
-                      <td>${ex.reps}</td>
-                      <td>${ex.rest}</td>
+                      <td>${ex.repetitions}</td>
+                      <td>${ex.restTime}</td>
                     </tr>
                   `).join("")}
                 </tbody>
               </table>
             </div>
           </div>
-        `;
-      }).join("") || `<div class="card card-body">No workout plans assigned yet.</div>`;
+        `).join("") || `<div class="card card-body">No workout plans assigned yet.</div>`;
+      } catch (err) {
+        App.toast(err.message, "error");
+      }
     }
 
     function addExerciseRow(name = "", sets = 3, reps = 12, rest = "60s") {
@@ -130,41 +129,49 @@
       document.getElementById("exerciseRows").appendChild(div);
     }
 
-    function openWorkoutModal() {
-      const db = FitTrackAPI.getDB();
-      document.getElementById("wMember").innerHTML = db.members.map(m => `<option value="${m.id}">${m.name} (#${m.id})</option>`).join("");
-      document.getElementById("wTrainer").innerHTML = db.trainers.map(t => `<option value="${t.id}">${t.name}</option>`).join("");
-      document.getElementById("wDate").value = App.todayISO();
-      document.getElementById("exerciseRows").innerHTML = "";
-      addExerciseRow("Bench Press", 3, 12, "60s");
-      addExerciseRow("Squats", 3, 15, "90s");
-      App.openModal("workoutModal");
+    async function openWorkoutModal() {
+      try {
+        const [members, trainers] = await Promise.all([
+          FitTrackAPI.members.getAll(),
+          FitTrackAPI.trainers.getAll()
+        ]);
+        document.getElementById("wMember").innerHTML = members.map(m => `<option value="${m.id}">${m.name} (#${m.id})</option>`).join("");
+        document.getElementById("wTrainer").innerHTML = trainers.map(t => `<option value="${t.id}">${t.name}</option>`).join("");
+        document.getElementById("wDate").value = App.todayISO();
+        document.getElementById("exerciseRows").innerHTML = "";
+        addExerciseRow("Bench Press", 3, 12, "60s");
+        addExerciseRow("Squats", 3, 15, "90s");
+        App.openModal("workoutModal");
+      } catch (err) {
+        App.toast(err.message, "error");
+      }
     }
 
-    function saveWorkout(e) {
+    async function saveWorkout(e) {
       e.preventDefault();
-      const db = FitTrackAPI.getDB();
       const rows = Array.from(document.getElementById("exerciseRows").children);
       const exercises = rows.map(r => ({
-        name: r.querySelector(".ex-name").value.trim(),
+        exerciseName: r.querySelector(".ex-name").value.trim(),
         sets: Number(r.querySelector(".ex-sets").value),
-        reps: Number(r.querySelector(".ex-reps").value),
-        rest: r.querySelector(".ex-rest").value.trim()
+        repetitions: Number(r.querySelector(".ex-reps").value),
+        restTime: r.querySelector(".ex-rest").value.trim()
       }));
 
-      db.workouts.push({
-        id: FitTrackAPI.nextId(db.workouts),
-        memberId: Number(document.getElementById("wMember").value),
-        trainerId: Number(document.getElementById("wTrainer").value),
-        name: document.getElementById("wName").value.trim(),
-        workoutDate: document.getElementById("wDate").value,
-        instructions: document.getElementById("wInstructions").value.trim(),
-        exercises
-      });
-      FitTrackAPI.saveDB(db);
-      App.closeModal("workoutModal");
-      App.toast("Workout plan created.");
-      renderWorkouts();
+      try {
+        await FitTrackAPI.workouts.create({
+          memberId: Number(document.getElementById("wMember").value),
+          trainerId: Number(document.getElementById("wTrainer").value),
+          workoutName: document.getElementById("wName").value.trim(),
+          workoutDate: document.getElementById("wDate").value,
+          instructions: document.getElementById("wInstructions").value.trim(),
+          exercises
+        });
+        App.closeModal("workoutModal");
+        App.toast("Workout plan saved in TiDB.");
+        renderWorkouts();
+      } catch (err) {
+        App.toast(err.message, "error");
+      }
     }
 
     renderWorkouts();

@@ -1,45 +1,64 @@
 const TrainersPage = {
+  trainers: [],
+  assignments: [],
+
+  async load() {
+    const user = FitTrackAPI.getCurrentUser();
+    try {
+      if (user?.role === "MEMBER") {
+        this.trainers = await FitTrackAPI.trainers.getAll();
+        this.assignments = user.referenceId
+          ? await FitTrackAPI.trainers.getMemberAssignments(user.referenceId)
+          : [];
+      } else {
+        const [tList, aList] = await Promise.all([
+          FitTrackAPI.trainers.getAll(),
+          FitTrackAPI.trainers.getAllAssignments()
+        ]);
+        this.trainers = tList;
+        this.assignments = aList;
+      }
+      this.render();
+    } catch (err) {
+      App.toast(err.message, "error");
+    }
+  },
+
   render() {
-    const db = FitTrackAPI.getDB();
+    const user = FitTrackAPI.getCurrentUser();
+    const isStaff = user && (user.role === "ADMIN" || user.role === "RECEPTIONIST");
+
     const tbody = document.getElementById("trainersTbody");
-    tbody.innerHTML = db.trainers.map(t => {
-      const assignedCount = db.assignments.filter(a => a.trainerId === t.id && a.status === "ACTIVE").length;
-      return `
-        <tr>
-          <td>#${t.id}</td>
-          <td><strong>${t.name}</strong><br><small style="color:var(--text-secondary)">${t.email}</small></td>
-          <td>${t.specialization}</td>
-          <td>${t.experience} yrs</td>
-          <td>${t.availability}</td>
-          <td>${App.formatINR(t.salary)}</td>
-          <td><span class="badge badge-info">${assignedCount} members</span></td>
-          <td>${App.statusBadge(t.status)}</td>
+    tbody.innerHTML = this.trainers.map(t => `
+      <tr>
+        <td>#${t.id}</td>
+        <td><strong>${t.name}</strong><br><small style="color:var(--text-secondary)">${t.email}</small></td>
+        <td>${t.specialization}</td>
+        <td>${t.experience} yrs</td>
+        <td>${t.availability || "-"}</td>
+        ${isStaff ? `<td>${App.formatINR(t.salary)}</td>` : ""}
+        <td>${App.statusBadge(t.status)}</td>
+        ${isStaff ? `
           <td>
             <div style="display:flex;gap:0.4rem;">
               <button class="btn btn-secondary btn-sm" onclick="TrainersPage.openEdit(${t.id})">Edit</button>
-              <button class="btn ${t.status === "ACTIVE" ? "btn-danger" : "btn-primary"} btn-sm" onclick="TrainersPage.toggleStatus(${t.id})">
-                ${t.status === "ACTIVE" ? "Deactivate" : "Activate"}
-              </button>
+              ${t.status === "ACTIVE" ? `<button class="btn btn-danger btn-sm" onclick="TrainersPage.deactivate(${t.id})">Deactivate</button>` : ""}
             </div>
           </td>
-        </tr>
-      `;
-    }).join("");
+        ` : ""}
+      </tr>
+    `).join("") || `<tr><td colspan="8">No trainers found.</td></tr>`;
 
     const assignTbody = document.getElementById("assignmentsTbody");
-    assignTbody.innerHTML = db.assignments.map(a => {
-      const m = db.members.find(x => x.id === a.memberId);
-      const t = db.trainers.find(x => x.id === a.trainerId);
-      return `
-        <tr>
-          <td><strong>${m ? m.name : "#" + a.memberId}</strong></td>
-          <td>${t ? t.name : "#" + a.trainerId}</td>
-          <td>${t ? t.specialization : "-"}</td>
-          <td>${a.startDate} → ${a.endDate}</td>
-          <td>${App.statusBadge(a.status)}</td>
-        </tr>
-      `;
-    }).join("");
+    assignTbody.innerHTML = this.assignments.map(a => `
+      <tr>
+        <td><strong>${a.member?.name || "-"}</strong></td>
+        <td>${a.trainer?.name || "-"}</td>
+        <td>${a.trainer?.specialization || "-"}</td>
+        <td>${a.startDate} → ${a.endDate}</td>
+        <td>${App.statusBadge(a.status)}</td>
+      </tr>
+    `).join("") || `<tr><td colspan="5" style="text-align:center;color:var(--text-secondary);padding:1.5rem;">No trainer assigned yet.</td></tr>`;
   },
 
   openAdd() {
@@ -47,12 +66,12 @@ const TrainersPage = {
     document.getElementById("trainerForm").reset();
     document.getElementById("trainerId").value = "";
     document.getElementById("tJoiningDate").value = App.todayISO();
+    document.getElementById("tPassword").required = true;
     App.openModal("trainerModal");
   },
 
   openEdit(id) {
-    const db = FitTrackAPI.getDB();
-    const t = db.trainers.find(x => x.id === id);
+    const t = this.trainers.find(x => x.id === id);
     if (!t) return;
     document.getElementById("trainerModalTitle").textContent = `Edit Trainer #${t.id}`;
     document.getElementById("trainerId").value = t.id;
@@ -63,88 +82,85 @@ const TrainersPage = {
     document.getElementById("tExp").value = t.experience;
     document.getElementById("tSalary").value = t.salary;
     document.getElementById("tJoiningDate").value = t.joiningDate;
-    document.getElementById("tAvailability").value = t.availability;
+    document.getElementById("tAvailability").value = t.availability || "";
     document.getElementById("tStatus").value = t.status;
+    document.getElementById("tPassword").value = "";
+    document.getElementById("tPassword").required = false;
     App.openModal("trainerModal");
   },
 
-  save(e) {
+  async save(e) {
     e.preventDefault();
-    const db = FitTrackAPI.getDB();
     const id = document.getElementById("trainerId").value;
     const payload = {
-      id: id ? Number(id) : FitTrackAPI.nextId(db.trainers),
       name: document.getElementById("tName").value.trim(),
-      email: document.getElementById("tEmail").value.trim(),
+      email: document.getElementById("tEmail").value.trim().toLowerCase(),
       phone: document.getElementById("tPhone").value.trim(),
       specialization: document.getElementById("tSpec").value,
       experience: Number(document.getElementById("tExp").value || 0),
       salary: Number(document.getElementById("tSalary").value || 0),
       joiningDate: document.getElementById("tJoiningDate").value,
       availability: document.getElementById("tAvailability").value.trim(),
-      status: document.getElementById("tStatus").value
+      status: document.getElementById("tStatus").value,
+      password: document.getElementById("tPassword").value || null
     };
 
-    if (id) {
-      const idx = db.trainers.findIndex(x => x.id === Number(id));
-      db.trainers[idx] = payload;
-      App.toast("Trainer updated.");
-    } else {
-      db.trainers.push(payload);
-      App.toast("Trainer added.");
-    }
-    FitTrackAPI.saveDB(db);
-    App.closeModal("trainerModal");
-    this.render();
-  },
-
-  toggleStatus(id) {
-    const db = FitTrackAPI.getDB();
-    const t = db.trainers.find(x => x.id === id);
-    if (!t) return;
-    t.status = t.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
-    FitTrackAPI.saveDB(db);
-    App.toast(`Trainer ${t.name} is now ${t.status}.`);
-    this.render();
-  },
-
-  openAssignModal() {
-    const db = FitTrackAPI.getDB();
-    document.getElementById("assignMember").innerHTML = db.members
-      .filter(m => m.status === "ACTIVE")
-      .map(m => `<option value="${m.id}">${m.name} (#${m.id})</option>`).join("");
-    document.getElementById("assignTrainer").innerHTML = db.trainers
-      .filter(t => t.status === "ACTIVE")
-      .map(t => `<option value="${t.id}">${t.name} – ${t.specialization}</option>`).join("");
-    document.getElementById("assignStart").value = App.todayISO();
-    document.getElementById("assignEnd").value = App.addDaysISO(App.todayISO(), 30);
-    App.openModal("assignModal");
-  },
-
-  saveAssignment(e) {
-    e.preventDefault();
-    const db = FitTrackAPI.getDB();
-    const memberId = Number(document.getElementById("assignMember").value);
-    const trainerId = Number(document.getElementById("assignTrainer").value);
-
-    // One active primary trainer per member: deactivate previous active assignment
-    db.assignments.forEach(a => {
-      if (a.memberId === memberId && a.status === "ACTIVE") {
-        a.status = "COMPLETED";
+    try {
+      if (id) {
+        await FitTrackAPI.trainers.update(id, payload);
+        App.toast("Trainer updated in TiDB.");
+      } else {
+        await FitTrackAPI.trainers.create(payload);
+        App.toast("Trainer added & login credentials created!");
       }
-    });
+      App.closeModal("trainerModal");
+      await this.load();
+    } catch (err) {
+      App.toast(err.message, "error");
+    }
+  },
 
-    db.assignments.push({
-      id: FitTrackAPI.nextId(db.assignments),
-      memberId,
-      trainerId,
-      startDate: document.getElementById("assignStart").value,
-      endDate: document.getElementById("assignEnd").value,
-      status: "ACTIVE"
-    });
-    FitTrackAPI.saveDB(db);
-    App.closeModal("assignModal");
-    App.toast("Trainer assigned to member.");
-    this.render();
+  async deactivate(id) {
+    try {
+      await FitTrackAPI.trainers.deactivate(id);
+      App.toast("Trainer deactivated.");
+      await this.load();
+    } catch (err) {
+      App.toast(err.message, "error");
+    }
+  },
+
+  async openAssignModal() {
+    try {
+      const members = await FitTrackAPI.members.getAll();
+      document.getElementById("assignMember").innerHTML = members
+        .filter(m => m.status === "ACTIVE")
+        .map(m => `<option value="${m.id}">${m.name} (#${m.id})</option>`).join("");
+      document.getElementById("assignTrainer").innerHTML = this.trainers
+        .filter(t => t.status === "ACTIVE")
+        .map(t => `<option value="${t.id}">${t.name} – ${t.specialization}</option>`).join("");
+      document.getElementById("assignStart").value = App.todayISO();
+      document.getElementById("assignEnd").value = App.addDaysISO(App.todayISO(), 30);
+      App.openModal("assignModal");
+    } catch (err) {
+      App.toast(err.message, "error");
+    }
+  },
+
+  async saveAssignment(e) {
+    e.preventDefault();
+    try {
+      await FitTrackAPI.trainers.assign({
+        memberId: Number(document.getElementById("assignMember").value),
+        trainerId: Number(document.getElementById("assignTrainer").value),
+        startDate: document.getElementById("assignStart").value,
+        endDate: document.getElementById("assignEnd").value
+      });
+      App.closeModal("assignModal");
+      App.toast("Trainer assigned in TiDB.");
+      await this.load();
+    } catch (err) {
+      App.toast(err.message, "error");
+    }
   }
 };

@@ -32,7 +32,7 @@
               <h2 class="card-title">Attendance Log</h2>
               <div class="search-box">
                 <input type="text" id="attSearch" class="form-control" placeholder="Search Member ID or Name..." oninput="AttendancePage.render()">
-                <input type="date" id="attDateFilter" class="form-control" style="max-width:170px;" onchange="AttendancePage.render()">
+                <input type="date" id="attDateFilter" class="form-control" style="max-width:170px;" onchange="AttendancePage.load()">
               </div>
             </div>
           </div>
@@ -45,7 +45,6 @@
                   <th>Date</th>
                   <th>Check-In</th>
                   <th>Check-Out</th>
-                  <th>Total Visits</th>
                   <th>Actions</th>
                 </tr>
               </thead>
@@ -65,7 +64,7 @@
     if (user?.role === "MEMBER") {
       document.getElementById("checkInCard").style.display = "none";
     }
-    AttendancePage.render();
+    AttendancePage.load();
   </script>
 </body>
 </html>

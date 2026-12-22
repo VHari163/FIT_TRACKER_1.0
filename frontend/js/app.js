@@ -1,7 +1,70 @@
 /**
- * Shared UI shell, navigation, formatting, and toast helpers
+ * Shared UI shell, navigation, theme, DND notifications, formatting & toast helpers
  */
 const App = {
+  initPreferences() {
+    const theme = localStorage.getItem("fittrack_theme") || "light";
+    document.body.classList.toggle("dark-theme", theme === "dark");
+  },
+
+  toggleTheme() {
+    const isDark = !document.body.classList.contains("dark-theme");
+    document.body.classList.toggle("dark-theme", isDark);
+    localStorage.setItem("fittrack_theme", isDark ? "dark" : "light");
+    const btn = document.getElementById("themeToggleBtn");
+    if (btn) btn.textContent = isDark ? "☀️" : "🌙";
+  },
+
+  isDnd() {
+    return localStorage.getItem("fittrack_dnd") === "true";
+  },
+
+  toggleDnd() {
+    const next = !this.isDnd();
+    localStorage.setItem("fittrack_dnd", String(next));
+    const btn = document.getElementById("dndToggleBtn");
+    if (btn) {
+      btn.textContent = next ? "🔕 DND ON" : "🔔 DND";
+      btn.className = next ? "btn btn-sm btn-danger" : "btn btn-sm btn-secondary";
+    }
+    this.addNotification(next ? "Do Not Disturb enabled — popups muted." : "Do Not Disturb disabled.", true);
+  },
+
+  getNotifications() {
+    try {
+      return JSON.parse(localStorage.getItem("fittrack_notifications") || "[]");
+    } catch {
+      return [];
+    }
+  },
+
+  addNotification(message, forceShow = false) {
+    const list = this.getNotifications();
+    list.unshift({ message, time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) });
+    localStorage.setItem("fittrack_notifications", JSON.stringify(list.slice(0, 12)));
+    this.renderNotifications();
+    if (forceShow) this._showToastEl(message, "success");
+  },
+
+  clearNotifications() {
+    localStorage.setItem("fittrack_notifications", "[]");
+    this.renderNotifications();
+  },
+
+  renderNotifications() {
+    const listEl = document.getElementById("notifList");
+    const countEl = document.getElementById("notifCount");
+    if (!listEl) return;
+    const list = this.getNotifications();
+    if (countEl) {
+      countEl.textContent = list.length ? String(list.length) : "";
+      countEl.style.display = list.length ? "inline-flex" : "none";
+    }
+    listEl.innerHTML = list.length
+      ? list.map(n => `<div class="notif-item"><div>${n.message}</div><small style="color:var(--text-muted)">${n.time}</small></div>`).join("")
+      : `<div style="font-size:0.82rem;color:var(--text-secondary);padding:0.5rem 0;">No notifications yet.</div>`;
+  },
+
   formatINR(amount) {
     return new Intl.NumberFormat("en-IN", {
       style: "currency",
@@ -21,6 +84,12 @@ const App = {
   },
 
   toast(message, type = "success") {
+    this.addNotification(message, false);
+    if (this.isDnd() && type !== "error") return;
+    this._showToastEl(message, type);
+  },
+
+  _showToastEl(message, type = "success") {
     let container = document.querySelector(".toast-container");
     if (!container) {
       container = document.createElement("div");
@@ -44,6 +113,7 @@ const App = {
   },
 
   renderShell(activePage, pageTitle, topbarActionHtml = "") {
+    this.initPreferences();
     const user = this.requireAuth();
     if (!user) return null;
 
@@ -55,11 +125,14 @@ const App = {
       { id: "attendance", label: "Attendance", href: "attendance.html", icon: "⏱️", roles: ["ADMIN", "RECEPTIONIST", "MEMBER"] },
       { id: "payments", label: "Payments", href: "payments.html", icon: "💳", roles: ["ADMIN", "RECEPTIONIST", "MEMBER"] },
       { id: "workouts", label: "Workout Plans", href: "workouts.html", icon: "📋", roles: ["ADMIN", "TRAINER", "MEMBER"] },
-      { id: "reports", label: "Reports & Analytics", href: "reports.html", icon: "📈", roles: ["ADMIN"] }
+      { id: "reports", label: "Reports & Analytics", href: "reports.html", icon: "📈", roles: ["ADMIN"] },
+      { id: "profile", label: "My Profile", href: "profile.html", icon: "👤", roles: ["ADMIN", "TRAINER", "MEMBER", "RECEPTIONIST"] }
     ];
 
     const visibleNav = navItems.filter(n => n.roles.includes(user.role));
-    const initials = user.name.split(" ").map(p => p[0]).join("").slice(0, 2).toUpperCase();
+    const initials = (user.name || "U").split(" ").map(p => p[0]).join("").slice(0, 2).toUpperCase();
+    const isDark = document.body.classList.contains("dark-theme");
+    const dnd = this.isDnd();
 
     const sidebarEl = document.getElementById("sidebar");
     if (sidebarEl) {
@@ -83,13 +156,13 @@ const App = {
           `).join("")}
         </nav>
         <div class="sidebar-footer">
-          <div class="user-chip">
+          <a href="profile.html" class="user-chip" title="Open My Profile">
             <div class="user-avatar">${initials}</div>
             <div class="user-meta">
               <strong>${user.name}</strong>
               <span>${user.role}</span>
             </div>
-          </div>
+          </a>
           <button class="btn-icon" title="Logout" onclick="FitTrackAPI.logout()" style="color:#cbd5e1;border-color:#334155;">⎋</button>
         </div>
       `;
@@ -103,10 +176,27 @@ const App = {
           <h1 class="page-title">${pageTitle}</h1>
         </div>
         <div class="topbar-actions">
-          <span class="badge badge-info">${user.role}</span>
           ${topbarActionHtml}
+          <button id="themeToggleBtn" class="btn-icon" title="Toggle Light/Dark Theme" onclick="App.toggleTheme()">${isDark ? "☀️" : "🌙"}</button>
+          <button id="dndToggleBtn" class="btn btn-sm ${dnd ? "btn-danger" : "btn-secondary"}" title="Toggle Do Not Disturb" onclick="App.toggleDnd()">${dnd ? "🔕 DND ON" : "🔔 DND"}</button>
+          <button class="btn-icon" title="Notifications" onclick="document.getElementById('notifDropdown').classList.toggle('open')">
+            🔔 <span id="notifCount" class="badge badge-info" style="display:none;margin-left:2px;"></span>
+          </button>
+          <a href="profile.html" class="topbar-profile-link" title="View & Update Profile">
+            <span class="topbar-avatar">${initials}</span>
+            <span>${user.name}</span>
+            <span class="badge badge-info">${user.role}</span>
+          </a>
+          <div id="notifDropdown" class="notif-dropdown">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+              <strong style="font-size:0.875rem;">Notifications</strong>
+              <button class="btn btn-secondary btn-sm" onclick="App.clearNotifications()">Clear</button>
+            </div>
+            <div id="notifList"></div>
+          </div>
         </div>
       `;
+      this.renderNotifications();
     }
 
     return user;

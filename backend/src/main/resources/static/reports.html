@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Reports & Analytics – FitTrack</title>
+  <title>Reports &amp; Analytics – FitTrack</title>
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/dashboard.css">
 </head>
@@ -51,51 +51,42 @@
     let currentHeaders = [];
     let currentRows = [];
 
-    function renderReport() {
-      const db = FitTrackAPI.getDB();
+    async function renderReport() {
       const type = document.getElementById("reportType").value;
+      try {
+        if (type === "active_members") {
+          const members = await FitTrackAPI.members.getAll();
+          currentHeaders = ["Member ID", "Name", "Email", "Phone", "Joining Date", "Status"];
+          currentRows = members.filter(m => m.status === "ACTIVE").map(m => [m.id, m.name, m.email, m.phone, m.joiningDate, m.status]);
+        } else if (type === "expired_memberships") {
+          const subs = await FitTrackAPI.memberships.getAll();
+          currentHeaders = ["Membership ID", "Member", "Plan", "Expiry Date", "Status"];
+          currentRows = subs.filter(ms => ms.status === "EXPIRED").map(ms => [ms.id, ms.member?.name || "-", ms.plan?.name || "-", ms.expiryDate, ms.status]);
+        } else if (type === "monthly_revenue") {
+          const payments = await FitTrackAPI.payments.getAll();
+          currentHeaders = ["Payment ID", "Member", "Method", "Paid Amount", "Date", "Status"];
+          currentRows = payments.filter(p => p.paymentStatus !== "REFUNDED").map(p => [p.id, p.member?.name || "-", p.paymentMethod, App.formatINR(p.paidAmount), p.paymentDate, p.paymentStatus]);
+        } else if (type === "pending_payments") {
+          const payments = await FitTrackAPI.payments.getPending();
+          currentHeaders = ["Payment ID", "Member", "Total Fee", "Paid", "Remaining Balance", "Status"];
+          currentRows = payments.map(p => [p.id, p.member?.name || "-", App.formatINR(p.totalAmount), App.formatINR(p.paidAmount), App.formatINR(p.balanceAmount), p.paymentStatus]);
+        } else if (type === "daily_attendance") {
+          const att = await FitTrackAPI.attendance.getDaily();
+          currentHeaders = ["Member ID", "Member", "Date", "Check-In", "Check-Out"];
+          currentRows = att.map(a => [a.member?.id || "-", a.member?.name || "-", a.attendanceDate, a.checkIn, a.checkOut || "In Gym"]);
+        } else if (type === "trainer_members") {
+          const assigns = await FitTrackAPI.trainers.getAllAssignments();
+          currentHeaders = ["Trainer", "Specialization", "Assigned Member", "Start Date", "End Date", "Status"];
+          currentRows = assigns.map(a => [a.trainer?.name || "-", a.trainer?.specialization || "-", a.member?.name || "-", a.startDate, a.endDate, a.status]);
+        }
 
-      if (type === "active_members") {
-        currentHeaders = ["Member ID", "Name", "Email", "Phone", "Joining Date", "Status"];
-        currentRows = db.members.filter(m => m.status === "ACTIVE").map(m => [m.id, m.name, m.email, m.phone, m.joiningDate, m.status]);
-      } else if (type === "expired_memberships") {
-        currentHeaders = ["Membership ID", "Member", "Plan", "Expiry Date", "Status"];
-        currentRows = db.memberships.filter(ms => ms.status === "EXPIRED").map(ms => {
-          const m = db.members.find(x => x.id === ms.memberId);
-          const p = db.plans.find(x => x.id === ms.planId);
-          return [ms.id, m ? m.name : ms.memberId, p ? p.name : "-", ms.expiryDate, ms.status];
-        });
-      } else if (type === "monthly_revenue") {
-        currentHeaders = ["Payment ID", "Member", "Method", "Paid Amount", "Date", "Status"];
-        currentRows = db.payments.filter(p => p.status !== "REFUNDED").map(p => {
-          const m = db.members.find(x => x.id === p.memberId);
-          return [p.id, m ? m.name : p.memberId, p.method, App.formatINR(p.paidAmount), p.paymentDate, p.status];
-        });
-      } else if (type === "pending_payments") {
-        currentHeaders = ["Payment ID", "Member", "Total Fee", "Paid", "Remaining Balance", "Status"];
-        currentRows = db.payments.filter(p => p.balance > 0).map(p => {
-          const m = db.members.find(x => x.id === p.memberId);
-          return [p.id, m ? m.name : p.memberId, App.formatINR(p.totalAmount), App.formatINR(p.paidAmount), App.formatINR(p.balance), p.status];
-        });
-      } else if (type === "daily_attendance") {
-        currentHeaders = ["Member ID", "Member", "Date", "Check-In", "Check-Out"];
-        currentRows = db.attendance.map(a => {
-          const m = db.members.find(x => x.id === a.memberId);
-          return [a.memberId, m ? m.name : a.memberId, a.date, a.checkIn, a.checkOut || "In Gym"];
-        });
-      } else if (type === "trainer_members") {
-        currentHeaders = ["Trainer", "Specialization", "Assigned Member", "Start Date", "End Date", "Status"];
-        currentRows = db.assignments.map(a => {
-          const t = db.trainers.find(x => x.id === a.trainerId);
-          const m = db.members.find(x => x.id === a.memberId);
-          return [t ? t.name : a.trainerId, t ? t.specialization : "-", m ? m.name : a.memberId, a.startDate, a.endDate, a.status];
-        });
+        document.getElementById("reportHead").innerHTML = `<tr>${currentHeaders.map(h => `<th>${h}</th>`).join("")}</tr>`;
+        document.getElementById("reportBody").innerHTML = currentRows.length
+          ? currentRows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")
+          : `<tr><td colspan="${currentHeaders.length}" style="text-align:center;color:var(--text-secondary);padding:2rem;">No records for this report.</td></tr>`;
+      } catch (err) {
+        App.toast(err.message, "error");
       }
-
-      document.getElementById("reportHead").innerHTML = `<tr>${currentHeaders.map(h => `<th>${h}</th>`).join("")}</tr>`;
-      document.getElementById("reportBody").innerHTML = currentRows.length
-        ? currentRows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")
-        : `<tr><td colspan="${currentHeaders.length}" style="text-align:center;color:var(--text-secondary);padding:2rem;">No records for this report.</td></tr>`;
     }
 
     function exportCSV() {
