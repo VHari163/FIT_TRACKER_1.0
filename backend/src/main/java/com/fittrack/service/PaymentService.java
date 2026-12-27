@@ -78,4 +78,32 @@ public class PaymentService {
         payment.setPaymentStatus("REFUNDED");
         return paymentRepository.save(payment);
     }
+
+    public Payment payBalance(Long paymentId, BigDecimal amount, String method, String reference) {
+        Payment payment = paymentRepository.findById(paymentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Payment not found"));
+        if ("REFUNDED".equalsIgnoreCase(payment.getPaymentStatus())) {
+            throw new BusinessRuleException("Cannot pay toward a refunded payment");
+        }
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BusinessRuleException("Payment amount must be positive");
+        }
+        if (amount.compareTo(payment.getBalanceAmount()) > 0) {
+            throw new BusinessRuleException("Amount exceeds remaining balance of " + payment.getBalanceAmount());
+        }
+
+        BigDecimal newPaid = payment.getPaidAmount().add(amount);
+        BigDecimal newBalance = payment.getBalanceAmount().subtract(amount);
+        payment.setPaidAmount(newPaid);
+        payment.setBalanceAmount(newBalance);
+        payment.setPaymentDate(LocalDate.now());
+        if (method != null && !method.isBlank()) {
+            payment.setPaymentMethod(method);
+        }
+        if (reference != null && !reference.isBlank()) {
+            payment.setTransactionReference(reference);
+        }
+        payment.setPaymentStatus(newBalance.compareTo(BigDecimal.ZERO) == 0 ? "PAID" : "PARTIAL");
+        return paymentRepository.save(payment);
+    }
 }

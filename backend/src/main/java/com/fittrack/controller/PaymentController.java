@@ -8,7 +8,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/payments")
@@ -44,5 +46,15 @@ public class PaymentController {
     @PutMapping("/{id}/refund")
     public ResponseEntity<Payment> refundPayment(@PathVariable Long id) {
         return ResponseEntity.ok(paymentService.refundPayment(id));
+    }
+
+    @PutMapping("/{id}/pay-balance")
+    public ResponseEntity<Payment> payBalance(
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> body) {
+        BigDecimal amount = new BigDecimal(String.valueOf(body.get("amount")));
+        String method = body.get("paymentMethod") != null ? String.valueOf(body.get("paymentMethod")) : "UPI";
+        String reference = body.get("transactionReference") != null ? String.valueOf(body.get("transactionReference")) : null;
+        return ResponseEntity.ok(paymentService.payBalance(id, amount, method, reference));
     }
 }

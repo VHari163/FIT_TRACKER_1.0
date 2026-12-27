@@ -8,6 +8,7 @@ import com.fittrack.entity.WorkoutPlan;
 import com.fittrack.exception.ResourceNotFoundException;
 import com.fittrack.repository.MemberRepository;
 import com.fittrack.repository.TrainerRepository;
+import com.fittrack.repository.WorkoutExerciseRepository;
 import com.fittrack.repository.WorkoutPlanRepository;
 import org.springframework.stereotype.Service;
 
@@ -18,14 +19,17 @@ import java.util.List;
 public class WorkoutService {
 
     private final WorkoutPlanRepository workoutPlanRepository;
+    private final WorkoutExerciseRepository exerciseRepository;
     private final MemberRepository memberRepository;
     private final TrainerRepository trainerRepository;
 
     public WorkoutService(
             WorkoutPlanRepository workoutPlanRepository,
+            WorkoutExerciseRepository exerciseRepository,
             MemberRepository memberRepository,
             TrainerRepository trainerRepository) {
         this.workoutPlanRepository = workoutPlanRepository;
+        this.exerciseRepository = exerciseRepository;
         this.memberRepository = memberRepository;
         this.trainerRepository = trainerRepository;
     }
@@ -40,6 +44,7 @@ public class WorkoutService {
         plan.setMember(member);
         plan.setTrainer(trainer);
         plan.setWorkoutName(req.getWorkoutName());
+        plan.setGoal(req.getGoal() != null && !req.getGoal().isBlank() ? req.getGoal() : "Strength");
         plan.setWorkoutDate(req.getWorkoutDate() != null ? req.getWorkoutDate() : LocalDate.now());
         plan.setInstructions(req.getInstructions());
 
@@ -51,6 +56,7 @@ public class WorkoutService {
                 ex.setSets(exDto.getSets());
                 ex.setRepetitions(exDto.getRepetitions());
                 ex.setRestTime(exDto.getRestTime());
+                ex.setCompleted(false);
                 plan.getExercises().add(ex);
             }
         }
@@ -63,5 +69,16 @@ public class WorkoutService {
 
     public List<WorkoutPlan> getMemberWorkouts(Long memberId) {
         return workoutPlanRepository.findByMemberId(memberId);
+    }
+
+    public WorkoutExercise toggleExerciseCompletion(Long exerciseId) {
+        WorkoutExercise ex = exerciseRepository.findById(exerciseId)
+                .orElseThrow(() -> new ResourceNotFoundException("Workout task not found"));
+        ex.setCompleted(!Boolean.TRUE.equals(ex.getCompleted()));
+        return exerciseRepository.save(ex);
+    }
+
+    public void deleteWorkoutPlan(Long id) {
+        workoutPlanRepository.deleteById(id);
     }
 }

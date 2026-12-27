@@ -35,4 +35,15 @@ public class WorkoutController {
     public ResponseEntity<List<WorkoutPlan>> getMemberWorkouts(@PathVariable Long id) {
         return ResponseEntity.ok(workoutService.getMemberWorkouts(id));
     }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteWorkout(@PathVariable Long id) {
+        workoutService.deleteWorkoutPlan(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/exercises/{exerciseId}/toggle")
+    public ResponseEntity<?> toggleExercise(@PathVariable Long exerciseId) {
+        return ResponseEntity.ok(workoutService.toggleExerciseCompletion(exerciseId));
+    }
 }

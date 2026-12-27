@@ -62,6 +62,13 @@ public class MembershipService {
         LocalDate start = req.getStartDate() != null ? req.getStartDate() : LocalDate.now();
         LocalDate expiry = start.plusDays(plan.getDurationDays());
 
+        // Preserve history while completing previous active subscription when upgrading/renewing
+        List<Membership> existing = membershipRepository.findByMemberId(member.getId());
+        existing.stream()
+                .filter(m -> "ACTIVE".equalsIgnoreCase(m.getStatus()))
+                .forEach(m -> m.setStatus("COMPLETED"));
+        membershipRepository.saveAll(existing);
+
         Membership ms = new Membership();
         ms.setMember(member);
         ms.setPlan(plan);

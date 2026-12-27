@@ -3,9 +3,29 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Workout Plans – FitTrack</title>
-  <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/dashboard.css">
+  <title>Workout Plans &amp; Tasks – FitTrack</title>
+  <link rel="stylesheet" href="css/style.css?v=5">
+  <link rel="stylesheet" href="css/dashboard.css?v=5">
+  <style>
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: var(--border-color);
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 0.6rem 0 0.85rem;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--primary);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+    .task-done {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+  </style>
 </head>
 <body>
   <div class="app-shell">
@@ -14,8 +34,8 @@
       <header id="topbar" class="topbar"></header>
       <main class="page-body">
         <div class="toolbar">
-          <h2 id="workoutsTitle" class="card-title">Assigned Workout Plans</h2>
-          <button id="createWorkoutBtn" class="btn btn-primary" onclick="openWorkoutModal()">+ Create Workout Plan</button>
+          <h2 id="workoutsTitle" class="card-title">Assigned Workout Plans &amp; Tasks</h2>
+          <button id="createWorkoutBtn" class="btn btn-primary" onclick="openWorkoutModal()">+ Add Workout &amp; Tasks</button>
         </div>
         <div id="workoutsList" class="grid-2"></div>
       </main>
@@ -24,9 +44,9 @@
 
   <!-- Create Workout Modal -->
   <div id="workoutModal" class="modal-backdrop">
-    <div class="modal" style="max-width:720px;">
+    <div class="modal" style="max-width:740px;">
       <div class="modal-header">
-        <h3>Create Workout Plan</h3>
+        <h3>Create Workout Plan &amp; Tasks</h3>
         <button class="btn-icon" onclick="App.closeModal('workoutModal')">✕</button>
       </div>
       <form onsubmit="saveWorkout(event)">
@@ -45,6 +65,16 @@
               <input type="text" id="wName" class="form-control" placeholder="e.g. Upper Body Strength" required>
             </div>
             <div class="form-group">
+              <label>Training Goal</label>
+              <select id="wGoal" class="form-control">
+                <option value="Strength">Strength</option>
+                <option value="Muscle Gain">Muscle Gain</option>
+                <option value="Fat Loss">Fat Loss</option>
+                <option value="Cardio & Endurance">Cardio &amp; Endurance</option>
+                <option value="Mobility & Yoga">Mobility &amp; Yoga</option>
+              </select>
+            </div>
+            <div class="form-group">
               <label>Workout Date *</label>
               <input type="date" id="wDate" class="form-control" required>
             </div>
@@ -55,63 +85,95 @@
           </div>
           <div>
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
-              <strong style="font-size:0.875rem;">Exercises</strong>
-              <button type="button" class="btn btn-secondary btn-sm" onclick="addExerciseRow()">+ Add Exercise</button>
+              <strong style="font-size:0.875rem;">Exercises / Daily Tasks</strong>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="addExerciseRow()">+ Add Task</button>
             </div>
             <div id="exerciseRows" style="display:flex;flex-direction:column;gap:0.5rem;"></div>
           </div>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" onclick="App.closeModal('workoutModal')">Cancel</button>
-          <button type="submit" class="btn btn-primary">Save Workout Plan</button>
+          <button type="submit" class="btn btn-primary">Save Workout &amp; Tasks</button>
         </div>
       </form>
     </div>
   </div>
 
-  <script src="js/api.js?v=2"></script>
-  <script src="js/app.js?v=2"></script>
+  <script src="js/api.js?v=5"></script>
+  <script src="js/app.js?v=5"></script>
   <script>
-    const user = App.renderShell("workouts", "Workout Plans");
+    const user = App.renderShell("workouts", "Workout Plans & Tasks");
     if (user?.role === "MEMBER") {
       document.getElementById("createWorkoutBtn").style.display = "none";
-      document.getElementById("workoutsTitle").textContent = "My Workout Plans";
+      document.getElementById("workoutsTitle").textContent = "My Workout Tasks & Progress";
     }
 
     async function renderWorkouts() {
       document.getElementById("workoutsList").innerHTML = App.skeletonCards(2);
       try {
-        const list = user?.role === "MEMBER"
+        let list = user?.role === "MEMBER"
           ? (user.referenceId ? await FitTrackAPI.workouts.getByMember(user.referenceId) : [])
           : await FitTrackAPI.workouts.getAll();
 
-        document.getElementById("workoutsList").innerHTML = list.slice().reverse().map(w => `
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <h3 class="card-title">${w.workoutName}</h3>
-                <small style="color:var(--text-secondary);">Member: <strong>${w.member?.name || "-"}</strong> · Trainer: ${w.trainer?.name || "-"} · ${w.workoutDate}</small>
+        if (user?.role === "TRAINER" && user.referenceId) {
+          list = list.filter(w => w.trainer?.id === user.referenceId);
+        }
+
+        document.getElementById("workoutsList").innerHTML = list.slice().reverse().map(w => {
+          const exercises = w.exercises || [];
+          const doneCount = exercises.filter(ex => ex.completed).length;
+          const pct = exercises.length ? Math.round((doneCount / exercises.length) * 100) : 0;
+
+          return `
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">${w.workoutName}</h3>
+                  <small style="color:var(--text-secondary);">
+                    Member: <strong>${w.member?.name || "-"}</strong> · Trainer: ${w.trainer?.name || "-"} · ${w.workoutDate}
+                  </small>
+                </div>
+                <div style="display:flex;align-items:center;gap:0.45rem;">
+                  <span class="badge badge-info">${w.goal || "Strength"}</span>
+                  ${user?.role !== "MEMBER" ? `<button class="btn btn-danger btn-sm" onclick="deleteWorkout(${w.id})">Delete</button>` : ""}
+                </div>
               </div>
-              <span class="badge badge-info">${(w.exercises || []).length} Exercises</span>
+              <div class="card-body">
+                <div style="display:flex;justify-content:space-between;font-size:0.8rem;color:var(--text-secondary);">
+                  <span>Task Progress: <strong>${doneCount} / ${exercises.length}</strong> completed</span>
+                  <strong>${pct}%</strong>
+                </div>
+                <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+                ${w.instructions ? `<p style="font-size:0.85rem;color:var(--text-secondary);margin-bottom:0.85rem;">${w.instructions}</p>` : ""}
+                <table>
+                  <thead><tr><th>Done</th><th>Exercise / Task</th><th>Sets</th><th>Reps</th><th>Rest</th></tr></thead>
+                  <tbody>
+                    ${exercises.map(ex => `
+                      <tr>
+                        <td>
+                          <input type="checkbox" ${ex.completed ? "checked" : ""} onchange="toggleTask(${ex.id})" style="width:16px;height:16px;accent-color:var(--primary);cursor:pointer;">
+                        </td>
+                        <td class="${ex.completed ? "task-done" : ""}"><strong>${ex.exerciseName}</strong></td>
+                        <td>${ex.sets}</td>
+                        <td>${ex.repetitions}</td>
+                        <td>${ex.restTime}</td>
+                      </tr>
+                    `).join("")}
+                  </tbody>
+                </table>
+              </div>
             </div>
-            <div class="card-body">
-              ${w.instructions ? `<p style="font-size:0.85rem;color:var(--text-secondary);margin-bottom:0.85rem;">${w.instructions}</p>` : ""}
-              <table>
-                <thead><tr><th>Exercise</th><th>Sets</th><th>Reps</th><th>Rest</th></tr></thead>
-                <tbody>
-                  ${(w.exercises || []).map(ex => `
-                    <tr>
-                      <td><strong>${ex.exerciseName}</strong></td>
-                      <td>${ex.sets}</td>
-                      <td>${ex.repetitions}</td>
-                      <td>${ex.restTime}</td>
-                    </tr>
-                  `).join("")}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        `).join("") || `<div class="card card-body">No workout plans assigned yet.</div>`;
+          `;
+        }).join("") || `<div class="card card-body">No workout plans assigned yet.</div>`;
+      } catch (err) {
+        App.toast(err.message, "error");
+      }
+    }
+
+    async function toggleTask(exerciseId) {
+      try {
+        await FitTrackAPI.workouts.toggleExercise(exerciseId);
+        renderWorkouts();
       } catch (err) {
         App.toast(err.message, "error");
       }
@@ -121,7 +183,7 @@
       const div = document.createElement("div");
       div.style.cssText = "display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:0.5rem;align-items:center;";
       div.innerHTML = `
-        <input type="text" class="form-control ex-name" placeholder="Exercise name" value="${name}" required>
+        <input type="text" class="form-control ex-name" placeholder="Exercise / Task name" value="${name}" required>
         <input type="number" class="form-control ex-sets" placeholder="Sets" value="${sets}" min="1" required>
         <input type="number" class="form-control ex-reps" placeholder="Reps" value="${reps}" min="1" required>
         <input type="text" class="form-control ex-rest" placeholder="Rest" value="${rest}" required>
@@ -132,12 +194,27 @@
 
     async function openWorkoutModal() {
       try {
-        const [members, trainers] = await Promise.all([
-          FitTrackAPI.members.getAll(),
-          FitTrackAPI.trainers.getAll()
-        ]);
-        document.getElementById("wMember").innerHTML = members.map(m => `<option value="${m.id}">${m.name} (#${m.id})</option>`).join("");
-        document.getElementById("wTrainer").innerHTML = trainers.map(t => `<option value="${t.id}">${t.name}</option>`).join("");
+        let members = await FitTrackAPI.members.getAll();
+        const trainers = await FitTrackAPI.trainers.getAll();
+
+        if (user?.role === "TRAINER" && user.referenceId) {
+          const assigns = await FitTrackAPI.trainers.getTrainerAssignments(user.referenceId);
+          const assignedIds = new Set(assigns.filter(a => a.status === "ACTIVE").map(a => a.member?.id));
+          if (assignedIds.size > 0) {
+            members = members.sort((a, b) => (assignedIds.has(b.id) ? 1 : 0) - (assignedIds.has(a.id) ? 1 : 0));
+          }
+          document.getElementById("wMember").innerHTML = members.map(m =>
+            `<option value="${m.id}">${m.name} (#${m.id})${assignedIds.has(m.id) ? " ★ Assigned" : ""}</option>`
+          ).join("");
+          document.getElementById("wTrainer").innerHTML = trainers
+            .filter(t => t.id === user.referenceId)
+            .map(t => `<option value="${t.id}">${t.name}</option>`).join("") ||
+            trainers.map(t => `<option value="${t.id}">${t.name}</option>`).join("");
+        } else {
+          document.getElementById("wMember").innerHTML = members.map(m => `<option value="${m.id}">${m.name} (#${m.id})</option>`).join("");
+          document.getElementById("wTrainer").innerHTML = trainers.map(t => `<option value="${t.id}">${t.name}</option>`).join("");
+        }
+
         document.getElementById("wDate").value = App.todayISO();
         document.getElementById("exerciseRows").innerHTML = "";
         addExerciseRow("Bench Press", 3, 12, "60s");
@@ -150,25 +227,39 @@
 
     async function saveWorkout(e) {
       e.preventDefault();
-      const rows = Array.from(document.getElementById("exerciseRows").children);
-      const exercises = rows.map(r => ({
-        exerciseName: r.querySelector(".ex-name").value.trim(),
-        sets: Number(r.querySelector(".ex-sets").value),
-        repetitions: Number(r.querySelector(".ex-reps").value),
-        restTime: r.querySelector(".ex-rest").value.trim()
-      }));
+      const btn = e.target.querySelector('button[type="submit"]');
+      await App.withLoading(btn, "Saving...", async () => {
+        const rows = Array.from(document.getElementById("exerciseRows").children);
+        const exercises = rows.map(r => ({
+          exerciseName: r.querySelector(".ex-name").value.trim(),
+          sets: Number(r.querySelector(".ex-sets").value),
+          repetitions: Number(r.querySelector(".ex-reps").value),
+          restTime: r.querySelector(".ex-rest").value.trim()
+        }));
 
+        try {
+          await FitTrackAPI.workouts.create({
+            memberId: Number(document.getElementById("wMember").value),
+            trainerId: Number(document.getElementById("wTrainer").value),
+            workoutName: document.getElementById("wName").value.trim(),
+            goal: document.getElementById("wGoal").value,
+            workoutDate: document.getElementById("wDate").value,
+            instructions: document.getElementById("wInstructions").value.trim(),
+            exercises
+          });
+          App.closeModal("workoutModal");
+          App.toast("Workout plan & tasks saved!");
+          renderWorkouts();
+        } catch (err) {
+          App.toast(err.message, "error");
+        }
+      });
+    }
+
+    async function deleteWorkout(id) {
       try {
-        await FitTrackAPI.workouts.create({
-          memberId: Number(document.getElementById("wMember").value),
-          trainerId: Number(document.getElementById("wTrainer").value),
-          workoutName: document.getElementById("wName").value.trim(),
-          workoutDate: document.getElementById("wDate").value,
-          instructions: document.getElementById("wInstructions").value.trim(),
-          exercises
-        });
-        App.closeModal("workoutModal");
-        App.toast("Workout plan saved in TiDB.");
+        await FitTrackAPI.workouts.remove(id);
+        App.toast("Workout plan deleted.");
         renderWorkouts();
       } catch (err) {
         App.toast(err.message, "error");

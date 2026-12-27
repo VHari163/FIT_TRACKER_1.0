@@ -14,14 +14,20 @@
       <header id="topbar" class="topbar"></header>
       <main class="page-body">
         <div class="card">
-          <div class="card-body" style="display:flex;align-items:center;gap:1.1rem;flex-wrap:wrap;">
-            <div id="profileAvatar" style="width:64px;height:64px;border-radius:50%;background:var(--primary);color:#0f172a;display:grid;place-items:center;font-size:1.5rem;font-weight:800;"></div>
-            <div>
-              <h2 id="profileHeaderName" style="font-size:1.45rem;font-weight:800;">Loading...</h2>
-              <div style="display:flex;align-items:center;gap:0.6rem;margin-top:0.25rem;">
-                <span id="profileEmail" style="color:var(--text-secondary);font-size:0.9rem;"></span>
-                <span id="profileRoleBadge" class="badge badge-info"></span>
+          <div class="card-body" style="display:flex;align-items:center;justify-content:space-between;gap:1.1rem;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:1.1rem;flex-wrap:wrap;">
+              <div id="profileAvatar" style="width:72px;height:72px;border-radius:50%;background:var(--primary);color:#0f172a;display:grid;place-items:center;font-size:1.5rem;font-weight:800;overflow:hidden;"></div>
+              <div>
+                <h2 id="profileHeaderName" style="font-size:1.45rem;font-weight:800;">Loading...</h2>
+                <div style="display:flex;align-items:center;gap:0.6rem;margin-top:0.25rem;">
+                  <span id="profileEmail" style="color:var(--text-secondary);font-size:0.9rem;"></span>
+                  <span id="profileRoleBadge" class="badge badge-info"></span>
+                </div>
               </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:0.5rem;">
+              <label for="photoInput" class="btn btn-secondary btn-sm" style="cursor:pointer;">📷 Upload Photo</label>
+              <input type="file" id="photoInput" accept="image/*" style="display:none;" onchange="handlePhotoSelect(event)">
             </div>
           </div>
         </div>
@@ -62,7 +68,10 @@
               </div>
               <div class="form-group">
                 <label>New Password (leave blank to keep current)</label>
-                <input type="password" id="pPassword" class="form-control" placeholder="••••••••">
+                <div class="password-wrap">
+                  <input type="password" id="pPassword" class="form-control" placeholder="••••••••">
+                  <button type="button" class="password-toggle" aria-label="Show password" onclick="App.togglePassword('pPassword', this)">👁️</button>
+                </div>
               </div>
             </div>
             <div>
@@ -78,14 +87,38 @@
   <script src="js/app.js?v=2"></script>
   <script>
     const currentUser = App.renderShell("profile", "My Profile");
+    let pendingPhotoBase64 = null;
+
+    function renderAvatarPreview(photoUrl, name) {
+      const avatarEl = document.getElementById("profileAvatar");
+      const initials = (name || "U").split(" ").map(p => p[0]).join("").slice(0, 2).toUpperCase();
+      avatarEl.innerHTML = photoUrl
+        ? `<img src="${photoUrl}" alt="${name}" style="width:100%;height:100%;object-fit:cover;">`
+        : initials;
+    }
+
+    function handlePhotoSelect(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (file.size > 2 * 1024 * 1024) {
+        App.toast("Please choose an image smaller than 2 MB.", "error");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        pendingPhotoBase64 = reader.result;
+        renderAvatarPreview(pendingPhotoBase64, document.getElementById("pName").value);
+        App.toast("Photo ready — click Save Changes to apply.");
+      };
+      reader.readAsDataURL(file);
+    }
 
     async function loadProfile() {
       if (!currentUser) return;
       try {
         const data = await FitTrackAPI.profile.get(currentUser.id);
         const u = data.user;
-        const initials = (u.name || "U").split(" ").map(p => p[0]).join("").slice(0, 2).toUpperCase();
-        document.getElementById("profileAvatar").textContent = initials;
+        renderAvatarPreview(u.profilePhoto, u.name);
         document.getElementById("profileHeaderName").textContent = u.name;
         document.getElementById("profileEmail").textContent = u.email;
         document.getElementById("profileRoleBadge").textContent = u.role;
@@ -125,9 +158,11 @@
             weight: document.getElementById("pWeight").value ? Number(document.getElementById("pWeight").value) : null,
             emergencyContact: document.getElementById("pEmergency").value.trim() || null,
             availability: document.getElementById("pAvailability").value.trim() || null,
-            newPassword: document.getElementById("pPassword").value || null
+            newPassword: document.getElementById("pPassword").value || null,
+            profilePhoto: pendingPhotoBase64
           };
           const res = await FitTrackAPI.profile.update(currentUser.id, payload);
+          pendingPhotoBase64 = null;
           FitTrackAPI.setCurrentUser(res.user);
           document.getElementById("pPassword").value = "";
           App.toast("Profile updated successfully!");

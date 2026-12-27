@@ -25,6 +25,9 @@ public class WorkoutPlan {
     @Column(name = "workout_name", nullable = false, length = 120)
     private String workoutName;
 
+    @Column(length = 60)
+    private String goal = "Strength";
+
     @Column(name = "workout_date", nullable = false)
     private LocalDate workoutDate = LocalDate.now();
 
@@ -43,6 +46,8 @@ public class WorkoutPlan {
     public void setTrainer(Trainer trainer) { this.trainer = trainer; }
     public String getWorkoutName() { return workoutName; }
     public void setWorkoutName(String workoutName) { this.workoutName = workoutName; }
+    public String getGoal() { return goal; }
+    public void setGoal(String goal) { this.goal = goal; }
     public LocalDate getWorkoutDate() { return workoutDate; }
     public void setWorkoutDate(LocalDate workoutDate) { this.workoutDate = workoutDate; }
     public String getInstructions() { return instructions; }

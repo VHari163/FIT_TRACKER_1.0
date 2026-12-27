@@ -3,11 +3,493 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>FitTrack – Gym Management System</title>
-  <script>
-    const user = localStorage.getItem("fittrack_current_user");
-    window.location.replace(user ? "dashboard.html" : "login.html");
-  </script>
+  <title>FitTrack – Stronger Every Day Starts Here</title>
+  <link rel="stylesheet" href="css/style.css?v=5">
+  <style>
+    body {
+      background: #060608;
+      color: #f8fafc;
+    }
+    .hero-shell {
+      min-height: 94vh;
+      background:
+        linear-gradient(90deg, #060608 0%, rgba(6, 6, 8, 0.92) 42%, rgba(6, 6, 8, 0.35) 75%, rgba(255, 51, 24, 0.14) 100%),
+        linear-gradient(180deg, rgba(6, 6, 8, 0.55) 0%, transparent 25%, #060608 100%),
+        url("assets/hero-gym.jpg") center right / cover no-repeat;
+      padding: 1.5rem 5% 3.5rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-color);
+    }
+    .pill-nav {
+      max-width: 1200px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 0.65rem 1.15rem;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(12, 13, 17, 0.72);
+      backdrop-filter: blur(14px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+    .pill-nav-links {
+      display: flex;
+      align-items: center;
+      gap: 1.8rem;
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: #cbd5e1;
+    }
+    .pill-nav-links a:hover,
+    .pill-nav-links a.active {
+      color: #ffffff;
+      font-weight: 700;
+    }
+    .hero-main {
+      max-width: 1200px;
+      width: 100%;
+      margin: 3.5rem auto 1rem;
+    }
+    .hero-content {
+      max-width: 580px;
+    }
+    .hero-title {
+      font-size: 3.8rem;
+      line-height: 1.06;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      margin-bottom: 1.2rem;
+    }
+    .hero-title span { color: var(--primary); }
+    .hero-sub {
+      color: #cbd5e1;
+      font-size: 1rem;
+      margin-bottom: 2rem;
+      line-height: 1.6;
+    }
+    .hero-cta {
+      display: flex;
+      align-items: center;
+      gap: 1.25rem;
+      flex-wrap: wrap;
+      margin-bottom: 2.75rem;
+    }
+    .btn-pill-outline {
+      padding: 0.8rem 1.75rem;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      background: rgba(255, 255, 255, 0.05);
+      color: #ffffff;
+      font-weight: 600;
+      transition: all 0.18s;
+    }
+    .btn-pill-outline:hover {
+      border-color: var(--primary);
+      background: var(--primary);
+    }
+    .play-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.65rem;
+      font-weight: 600;
+      color: #f8fafc;
+    }
+    .play-dot {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      font-size: 0.85rem;
+      box-shadow: 0 0 22px rgba(255, 51, 24, 0.6);
+    }
+    .red-stat-banner {
+      background: linear-gradient(135deg, #ff3318 0%, #d9230b 100%);
+      border-radius: 22px;
+      padding: 1.35rem 1.6rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.25rem;
+      max-width: 500px;
+      box-shadow: 0 18px 42px rgba(255, 51, 24, 0.32);
+    }
+    .avatar-stack { display: flex; align-items: center; }
+    .avatar-stack span {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 2px solid #ffffff;
+      background: #121318;
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      font-size: 0.75rem;
+      font-weight: 700;
+      margin-left: -10px;
+    }
+    .avatar-stack span:first-child { margin-left: 0; }
+    .avatar-stack .plus-chip { background: #ffffff; color: #09090b; }
+    .arrow-badge {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: #121318;
+      color: var(--primary);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 1.15rem;
+      flex-shrink: 0;
+    }
+    .home-section {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 3.75rem 5% 1.25rem;
+    }
+    .section-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin-bottom: 1.75rem;
+    }
+    .section-head h2 { font-size: 1.85rem; font-weight: 800; }
+    .section-head p { color: var(--text-secondary); margin-top: 0.25rem; }
+
+    /* Symmetric 4-column & 2-column grids (no orphan cards) */
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1.15rem;
+    }
+    .grid-2-home {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 1.25rem;
+    }
+    .feature-box {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 1.4rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: border-color 0.18s, transform 0.18s;
+    }
+    .feature-box:hover {
+      border-color: rgba(255, 51, 24, 0.5);
+      transform: translateY(-2px);
+    }
+    .feature-box.featured-plan {
+      border-color: var(--primary);
+      background: linear-gradient(180deg, rgba(255, 51, 24, 0.12), var(--bg-surface));
+    }
+    .feature-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      display: grid;
+      place-items: center;
+      font-size: 1.25rem;
+      margin-bottom: 0.85rem;
+    }
+    .feature-box h3 { font-size: 1.05rem; margin-bottom: 0.4rem; }
+    .feature-box p { font-size: 0.86rem; color: var(--text-secondary); line-height: 1.5; }
+
+    .tool-result {
+      margin-top: 1rem;
+      padding: 0.85rem 1rem;
+      border-radius: var(--radius-sm);
+      background: rgba(255, 51, 24, 0.12);
+      border: 1px solid rgba(255, 51, 24, 0.35);
+      font-size: 0.9rem;
+      font-weight: 600;
+      display: none;
+    }
+    .home-footer {
+      border-top: 1px solid var(--border-color);
+      text-align: center;
+      padding: 2.25rem 5%;
+      margin-top: 3rem;
+      color: var(--text-secondary);
+      font-size: 0.85rem;
+    }
+    @media (max-width: 1024px) {
+      .grid-4 { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 720px) {
+      .hero-title { font-size: 2.5rem; }
+      .pill-nav-links { display: none; }
+      .grid-4, .grid-2-home { grid-template-columns: 1fr; }
+    }
+  </style>
 </head>
-<body></body>
+<body>
+  <section class="hero-shell">
+    <nav class="pill-nav">
+      <a href="index.html" class="login-brand" style="color:#ffffff;font-size:1.2rem;">
+        <div class="brand-icon" style="border-radius:50%;">FT</div>
+        <span>FitTrack</span>
+      </a>
+      <div class="pill-nav-links">
+        <a href="index.html" class="active">Home</a>
+        <a href="#zones">Training Zones</a>
+        <a href="#services">Modules</a>
+        <a href="#tools">Gym Tools</a>
+        <a href="#plans">Plans</a>
+      </div>
+      <a href="login.html" class="btn btn-primary btn-sm" style="border-radius:999px;padding:0.55rem 1.25rem;">Sign In</a>
+    </nav>
+
+    <div class="hero-main">
+      <div class="hero-content">
+        <h1 class="hero-title"><span>Stronger</span> Every Day<br>Starts Here</h1>
+        <p class="hero-sub">PowerFit Fitness Center is built to push your limits — combining Olympic strength floors, certified coaching, and smart FitTrack operations in one place.</p>
+        <div class="hero-cta">
+          <a href="login.html" class="btn-pill-outline">Get Started</a>
+          <a href="#tools" class="play-cta">
+            <span class="play-dot">▶</span>
+            <span>Try Gym Tools</span>
+          </a>
+        </div>
+
+        <div class="red-stat-banner">
+          <div>
+            <div class="avatar-stack">
+              <span>RS</span>
+              <span>PV</span>
+              <span>AN</span>
+              <span class="plus-chip">+8</span>
+            </div>
+            <div style="font-size:0.78rem;margin-top:0.45rem;font-weight:600;">300+ Active Members · ★★★★★</div>
+          </div>
+          <div>
+            <div style="font-size:1.6rem;font-weight:800;line-height:1.1;">92+ Daily</div>
+            <div style="font-size:0.78rem;opacity:0.92;">Take Training For Fitness</div>
+          </div>
+          <a href="login.html" class="arrow-badge" title="Sign In">↗</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Training Zones & Equipment -->
+  <section id="zones" class="home-section">
+    <div class="section-head">
+      <div>
+        <h2>PowerFit Training Zones &amp; Equipment</h2>
+        <p>Pro-grade iron, functional rigs, and recovery spaces engineered for real results.</p>
+      </div>
+      <a href="login.html" class="btn btn-secondary btn-sm">Member Portal →</a>
+    </div>
+    <div class="grid-4">
+      <div class="feature-box">
+        <div>
+          <div class="feature-icon">🏋️</div>
+          <h3>Olympic Free Weights</h3>
+          <p>Calibrated squat racks, competition barbells, dumbbells up to 60 kg, and deadlift platforms.</p>
+        </div>
+      </div>
+      <div class="feature-box">
+        <div>
+          <div class="feature-icon">🔥</div>
+          <h3>Functional CrossFit Rig</h3>
+          <p>Kettlebells, battle ropes, plyo boxes, sled turf track, and pull-up rigs for athletic conditioning.</p>
+        </div>
+      </div>
+      <div class="feature-box">
+        <div>
+          <div class="feature-icon">⚡</div>
+          <h3>Cardio &amp; HIIT Arena</h3>
+          <p>Assault air bikes, curved sprint treadmills, rowing ergs, and heart-rate zone intervals.</p>
+        </div>
+      </div>
+      <div class="feature-box">
+        <div>
+          <div class="feature-icon">🧘</div>
+          <h3>Mobility &amp; Yoga Studio</h3>
+          <p>Dedicated recovery mats, foam rollers, guided Vinyasa flows, and stretching sessions.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Gym Management Modules -->
+  <section id="services" class="home-section">
+    <div class="section-head">
+      <div>
+        <h2>Complete Gym Management Modules</h2>
+        <p>Dedicated role-based portals for Admin, Receptionist, Trainers, and Members.</p>
+      </div>
+    </div>
+    <div class="grid-4">
+      <div class="feature-box">
+        <div>
+          <div class="feature-icon">👥</div>
+          <h3>Member &amp; Plan CRUD</h3>
+          <p>Register members with login credentials, auto-calculate expiry dates, and track renewals.</p>
+        </div>
+      </div>
+      <div class="feature-box">
+        <div>
+          <div class="feature-icon">📋</div>
+          <h3>Trainers &amp; Workouts</h3>
+          <p>Assign primary trainers and publish custom workout schedules with sets, reps, and rest times.</p>
+        </div>
+      </div>
+      <div class="feature-box">
+        <div>
+          <div class="feature-icon">⏱️</div>
+          <h3>Smart Attendance</h3>
+          <p>Validate active memberships on check-in and prevent duplicate open sessions.</p>
+        </div>
+      </div>
+      <div class="feature-box">
+        <div>
+          <div class="feature-icon">💳</div>
+          <h3>Payments &amp; Reports</h3>
+          <p>Record full or partial payments, print receipts, and export CSV/print analytics.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Interactive Gym Tools -->
+  <section id="tools" class="home-section">
+    <div class="section-head">
+      <div>
+        <h2>Interactive Gym &amp; Fitness Tools</h2>
+        <p>Plan your training targets before stepping onto the gym floor.</p>
+      </div>
+    </div>
+    <div class="grid-2-home">
+      <div class="feature-box">
+        <div>
+          <h3 style="font-size:1.15rem;margin-bottom:0.25rem;">⚖️ BMI &amp; Body Composition Check</h3>
+          <p style="margin-bottom:1rem;">Calculate your Body Mass Index and recommended PowerFit focus.</p>
+          <form onsubmit="calcBMI(event)" class="form-grid">
+            <div class="form-group">
+              <label>Weight (kg)</label>
+              <input type="number" id="toolWeight" class="form-control" placeholder="74" min="25" max="250" step="0.1" required>
+            </div>
+            <div class="form-group">
+              <label>Height (cm)</label>
+              <input type="number" id="toolHeight" class="form-control" placeholder="175" min="100" max="240" step="0.1" required>
+            </div>
+            <div style="grid-column:1/-1;">
+              <button type="submit" class="btn btn-primary btn-sm">Calculate BMI</button>
+            </div>
+          </form>
+          <div id="bmiResult" class="tool-result"></div>
+        </div>
+      </div>
+
+      <div class="feature-box">
+        <div>
+          <h3 style="font-size:1.15rem;margin-bottom:0.25rem;">🏋️ 1-Rep Max (1RM) Strength Estimator</h3>
+          <p style="margin-bottom:1rem;">Estimate your max bench, squat, or deadlift using the Epley formula.</p>
+          <form onsubmit="calc1RM(event)" class="form-grid">
+            <div class="form-group">
+              <label>Lift Weight (kg)</label>
+              <input type="number" id="liftWeight" class="form-control" placeholder="80" min="5" max="500" step="0.5" required>
+            </div>
+            <div class="form-group">
+              <label>Reps Completed</label>
+              <input type="number" id="liftReps" class="form-control" placeholder="8" min="1" max="30" required>
+            </div>
+            <div style="grid-column:1/-1;">
+              <button type="submit" class="btn btn-primary btn-sm">Estimate 1RM</button>
+            </div>
+          </form>
+          <div id="ormResult" class="tool-result"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Membership Plans -->
+  <section id="plans" class="home-section">
+    <div class="section-head">
+      <div>
+        <h2>PowerFit Membership Plans</h2>
+        <p>Transparent pricing with full digital tracking via FitTrack.</p>
+      </div>
+    </div>
+    <div class="grid-4">
+      <div class="feature-box">
+        <div>
+          <strong>Monthly</strong>
+          <div style="font-size:1.6rem;font-weight:800;color:var(--primary);margin:0.45rem 0;">₹1,000</div>
+          <p>30 Days · Full gym floor, locker access &amp; attendance tracking.</p>
+        </div>
+      </div>
+      <div class="feature-box">
+        <div>
+          <strong>Quarterly</strong>
+          <div style="font-size:1.6rem;font-weight:800;color:var(--primary);margin:0.45rem 0;">₹2,500</div>
+          <p>90 Days · Includes 1 body composition &amp; fitness assessment.</p>
+        </div>
+      </div>
+      <div class="feature-box">
+        <div>
+          <strong>Half-Yearly</strong>
+          <div style="font-size:1.6rem;font-weight:800;color:var(--primary);margin:0.45rem 0;">₹4,500</div>
+          <p>180 Days · Unlimited floor access + group conditioning classes.</p>
+        </div>
+      </div>
+      <div class="feature-box featured-plan">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>Yearly / Premium</strong>
+            <span class="badge badge-info">Best Value</span>
+          </div>
+          <div style="font-size:1.6rem;font-weight:800;color:var(--primary);margin:0.45rem 0;">₹8,000 – ₹12,000</div>
+          <p>365 Days · Priority trainer assignment, diet guidance &amp; steam.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="home-footer">
+    © 2026 FitTrack · PowerFit Fitness Center Management System
+  </footer>
+
+  <script>
+    function calcBMI(e) {
+      e.preventDefault();
+      const w = Number(document.getElementById("toolWeight").value);
+      const hMeters = Number(document.getElementById("toolHeight").value) / 100;
+      const bmi = (w / (hMeters * hMeters)).toFixed(1);
+      let cat = "Normal Weight — Ideal for Strength & Hypertrophy";
+      if (bmi < 18.5) cat = "Underweight — Focus on Surplus & Resistance Training";
+      else if (bmi >= 25 && bmi < 30) cat = "Overweight — Combine Cardio HIIT & Weight Training";
+      else if (bmi >= 30) cat = "Obese — Start with Guided Coaching & Low-Impact Cardio";
+
+      const box = document.getElementById("bmiResult");
+      box.textContent = `BMI: ${bmi} · ${cat}`;
+      box.style.display = "block";
+    }
+
+    function calc1RM(e) {
+      e.preventDefault();
+      const w = Number(document.getElementById("liftWeight").value);
+      const r = Number(document.getElementById("liftReps").value);
+      const max = r === 1 ? w : Math.round(w * (1 + r / 30));
+      const box = document.getElementById("ormResult");
+      box.textContent = `Estimated 1RM: ${max} kg · Working hypertrophy weight (75%): ${Math.round(max * 0.75)} kg`;
+      box.style.display = "block";
+    }
+  </script>
+</body>
 </html>

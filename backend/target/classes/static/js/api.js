@@ -36,6 +36,21 @@ const FitTrackAPI = {
       FitTrackAPI.request("/auth/login", {
         method: "POST",
         body: JSON.stringify({ email, password, role })
+      }),
+    forgotPassword: (email) =>
+      FitTrackAPI.request("/auth/forgot-password", {
+        method: "POST",
+        body: JSON.stringify({ email })
+      }),
+    verifyOtp: (email, otp) =>
+      FitTrackAPI.request("/auth/verify-otp", {
+        method: "POST",
+        body: JSON.stringify({ email, otp })
+      }),
+    resetPassword: (email, otp, newPassword) =>
+      FitTrackAPI.request("/auth/reset-password", {
+        method: "POST",
+        body: JSON.stringify({ email, otp, newPassword })
       })
   },
   profile: {
@@ -83,12 +98,15 @@ const FitTrackAPI = {
     getByMember: (id) => FitTrackAPI.request(`/payments/member/${id}`),
     getPending: () => FitTrackAPI.request("/payments/pending"),
     record: (data) => FitTrackAPI.request("/payments", { method: "POST", body: JSON.stringify(data) }),
-    refund: (id) => FitTrackAPI.request(`/payments/${id}/refund`, { method: "PUT" })
+    refund: (id) => FitTrackAPI.request(`/payments/${id}/refund`, { method: "PUT" }),
+    payBalance: (id, data) => FitTrackAPI.request(`/payments/${id}/pay-balance`, { method: "PUT", body: JSON.stringify(data) })
   },
   workouts: {
     getAll: () => FitTrackAPI.request("/workouts"),
     getByMember: (id) => FitTrackAPI.request(`/workouts/member/${id}`),
-    create: (data) => FitTrackAPI.request("/workouts", { method: "POST", body: JSON.stringify(data) })
+    create: (data) => FitTrackAPI.request("/workouts", { method: "POST", body: JSON.stringify(data) }),
+    remove: (id) => FitTrackAPI.request(`/workouts/${id}`, { method: "DELETE" }),
+    toggleExercise: (exerciseId) => FitTrackAPI.request(`/workouts/exercises/${exerciseId}/toggle`, { method: "PUT" })
   },
   dashboard: {
     stats: () => FitTrackAPI.request("/dashboard/stats")

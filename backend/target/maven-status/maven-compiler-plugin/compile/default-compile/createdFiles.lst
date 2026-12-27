@@ -1,5 +1,6 @@
 com\fittrack\exception\GlobalExceptionHandler.class
 com\fittrack\repository\MembershipRepository.class
+com\fittrack\config\DataInitializer.class
 com\fittrack\controller\DashboardController.class
 com\fittrack\repository\TrainerRepository.class
 com\fittrack\service\WorkoutService.class
@@ -7,7 +8,9 @@ com\fittrack\controller\PaymentController.class
 com\fittrack\entity\Attendance.class
 com\fittrack\entity\User.class
 com\fittrack\controller\TrainerController.class
+com\fittrack\controller\HealthController.class
 com\fittrack\controller\AuthController.class
+com\fittrack\controller\ProfileController.class
 com\fittrack\dto\WorkoutPlanRequest$ExerciseDto.class
 com\fittrack\service\TrainerService.class
 com\fittrack\dto\WorkoutPlanRequest.class
@@ -26,11 +29,13 @@ com\fittrack\entity\Payment.class
 com\fittrack\controller\MembershipController.class
 com\fittrack\controller\WorkoutController.class
 com\fittrack\service\DashboardService.class
+com\fittrack\dto\ProfileUpdateRequest.class
 com\fittrack\exception\BusinessRuleException.class
 com\fittrack\entity\Membership.class
 com\fittrack\repository\UserRepository.class
 com\fittrack\dto\DashboardStatsDto.class
 com\fittrack\dto\PaymentRequest.class
+com\fittrack\service\PasswordResetService.class
 com\fittrack\entity\MembershipPlan.class
 com\fittrack\entity\Trainer.class
 com\fittrack\entity\WorkoutExercise.class
@@ -40,7 +45,9 @@ com\fittrack\dto\LoginRequest.class
 com\fittrack\entity\User$Role.class
 com\fittrack\service\AttendanceService.class
 com\fittrack\dto\MembershipRequest.class
+com\fittrack\repository\WorkoutExerciseRepository.class
 com\fittrack\service\PaymentService.class
+com\fittrack\service\PasswordResetService$OtpEntry.class
 com\fittrack\exception\ResourceNotFoundException.class
 com\fittrack\repository\AttendanceRepository.class
 com\fittrack\repository\MemberRepository.class

@@ -52,8 +52,13 @@ const AttendancePage = {
         <td>${a.checkIn}</td>
         <td>${a.checkOut ? a.checkOut : `<span class="badge badge-warning">In Gym</span>`}</td>
         <td>
-          ${!isMember && !a.checkOut ? `<button class="btn btn-primary btn-sm" onclick="AttendancePage.checkOut(${a.id})">Check Out</button>` : ""}
-          ${a.correctionNote ? `<small style="color:var(--text-secondary);display:block;">Note: ${a.correctionNote}</small>` : ""}
+          ${!isMember && !a.checkOut ? `
+            <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm" onclick="AttendancePage.checkOut(${a.id}, false)">Check Out</button>
+              <button class="btn btn-secondary btn-sm" onclick="AttendancePage.checkOut(${a.id}, true)">Correct w/ Note</button>
+            </div>
+          ` : ""}
+          ${a.correctionNote ? `<small style="color:var(--text-secondary);display:block;">Audit: ${a.correctionNote}</small>` : ""}
         </td>
       </tr>
     `).join("");
@@ -74,9 +79,14 @@ const AttendancePage = {
     });
   },
 
-  async checkOut(id) {
+  async checkOut(id, withNote = false) {
+    let note = null;
+    if (withNote) {
+      note = prompt("Enter receptionist audit/correction note (e.g. Forgot to check out):");
+      if (note === null) return;
+    }
     try {
-      await FitTrackAPI.attendance.checkOut(id, null);
+      await FitTrackAPI.attendance.checkOut(id, note);
       App.toast("Checked out successfully.");
       await this.load();
     } catch (err) {

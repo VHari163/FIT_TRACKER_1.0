@@ -38,12 +38,14 @@ C:\Users\vinay\.gemini\antigravity\scratch\fittrack\backend\src\main\java\com\fi
 C:\Users\vinay\.gemini\antigravity\scratch\fittrack\backend\src\main\java\com\fittrack\repository\TrainerAssignmentRepository.java
 C:\Users\vinay\.gemini\antigravity\scratch\fittrack\backend\src\main\java\com\fittrack\repository\TrainerRepository.java
 C:\Users\vinay\.gemini\antigravity\scratch\fittrack\backend\src\main\java\com\fittrack\repository\UserRepository.java
+C:\Users\vinay\.gemini\antigravity\scratch\fittrack\backend\src\main\java\com\fittrack\repository\WorkoutExerciseRepository.java
 C:\Users\vinay\.gemini\antigravity\scratch\fittrack\backend\src\main\java\com\fittrack\repository\WorkoutPlanRepository.java
 C:\Users\vinay\.gemini\antigravity\scratch\fittrack\backend\src\main\java\com\fittrack\service\AttendanceService.java
 C:\Users\vinay\.gemini\antigravity\scratch\fittrack\backend\src\main\java\com\fittrack\service\AuthService.java
 C:\Users\vinay\.gemini\antigravity\scratch\fittrack\backend\src\main\java\com\fittrack\service\DashboardService.java
 C:\Users\vinay\.gemini\antigravity\scratch\fittrack\backend\src\main\java\com\fittrack\service\MemberService.java
 C:\Users\vinay\.gemini\antigravity\scratch\fittrack\backend\src\main\java\com\fittrack\service\MembershipService.java
+C:\Users\vinay\.gemini\antigravity\scratch\fittrack\backend\src\main\java\com\fittrack\service\PasswordResetService.java
 C:\Users\vinay\.gemini\antigravity\scratch\fittrack\backend\src\main\java\com\fittrack\service\PaymentService.java
 C:\Users\vinay\.gemini\antigravity\scratch\fittrack\backend\src\main\java\com\fittrack\service\TrainerService.java
 C:\Users\vinay\.gemini\antigravity\scratch\fittrack\backend\src\main\java\com\fittrack\service\WorkoutService.java

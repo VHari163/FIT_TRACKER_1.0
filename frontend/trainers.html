@@ -122,7 +122,10 @@
           </div>
           <div class="form-group">
             <label>Login Password *</label>
-            <input type="password" id="tPassword" class="form-control" placeholder="Set trainer login password">
+            <div class="password-wrap">
+              <input type="password" id="tPassword" class="form-control" placeholder="Set trainer login password">
+              <button type="button" class="password-toggle" aria-label="Show password" onclick="App.togglePassword('tPassword', this)">👁️</button>
+            </div>
           </div>
         </div>
         <div class="modal-footer">

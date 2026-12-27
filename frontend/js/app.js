@@ -3,16 +3,25 @@
  */
 const App = {
   initPreferences() {
-    const theme = localStorage.getItem("fittrack_theme") || "light";
-    document.body.classList.toggle("dark-theme", theme === "dark");
+    const theme = localStorage.getItem("fittrack_theme") || "dark";
+    document.body.classList.toggle("light-theme", theme === "light");
   },
 
   toggleTheme() {
-    const isDark = !document.body.classList.contains("dark-theme");
-    document.body.classList.toggle("dark-theme", isDark);
-    localStorage.setItem("fittrack_theme", isDark ? "dark" : "light");
+    const isLight = !document.body.classList.contains("light-theme");
+    document.body.classList.toggle("light-theme", isLight);
+    localStorage.setItem("fittrack_theme", isLight ? "light" : "dark");
     const btn = document.getElementById("themeToggleBtn");
-    if (btn) btn.textContent = isDark ? "☀️" : "🌙";
+    if (btn) btn.textContent = isLight ? "🌙" : "☀️";
+  },
+
+  togglePassword(inputId, btn) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    btn.textContent = show ? "🙈" : "👁️";
+    btn.setAttribute("aria-label", show ? "Hide password" : "Show password");
   },
 
   isDnd() {
@@ -131,7 +140,10 @@ const App = {
 
     const visibleNav = navItems.filter(n => n.roles.includes(user.role));
     const initials = (user.name || "U").split(" ").map(p => p[0]).join("").slice(0, 2).toUpperCase();
-    const isDark = document.body.classList.contains("dark-theme");
+    const avatarHtml = user.profilePhoto
+      ? `<img src="${user.profilePhoto}" alt="${user.name}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`
+      : initials;
+    const isLight = document.body.classList.contains("light-theme");
     const dnd = this.isDnd();
 
     const sidebarEl = document.getElementById("sidebar");
@@ -157,10 +169,10 @@ const App = {
         </nav>
         <div class="sidebar-footer">
           <a href="profile.html" class="user-chip" title="Open My Profile">
-            <div class="user-avatar">${initials}</div>
+            <div class="user-avatar" style="overflow:hidden;">${avatarHtml}</div>
             <div class="user-meta">
               <strong>${user.name}</strong>
-              <span>${user.role}</span>
+              <span>${user.email}</span>
             </div>
           </a>
           <button class="btn-icon" title="Logout" onclick="FitTrackAPI.logout()" style="color:#cbd5e1;border-color:#334155;">⎋</button>
@@ -177,15 +189,14 @@ const App = {
         </div>
         <div class="topbar-actions">
           ${topbarActionHtml}
-          <button id="themeToggleBtn" class="btn-icon" title="Toggle Light/Dark Theme" onclick="App.toggleTheme()">${isDark ? "☀️" : "🌙"}</button>
+          <button id="themeToggleBtn" class="btn-icon" title="Toggle Light/Dark Theme" onclick="App.toggleTheme()">${isLight ? "🌙" : "☀️"}</button>
           <button id="dndToggleBtn" class="btn btn-sm ${dnd ? "btn-danger" : "btn-secondary"}" title="Toggle Do Not Disturb" onclick="App.toggleDnd()">${dnd ? "🔕 DND ON" : "🔔 DND"}</button>
           <button class="btn-icon" title="Notifications" onclick="document.getElementById('notifDropdown').classList.toggle('open')">
             🔔 <span id="notifCount" class="badge badge-info" style="display:none;margin-left:2px;"></span>
           </button>
           <a href="profile.html" class="topbar-profile-link" title="View & Update Profile">
-            <span class="topbar-avatar">${initials}</span>
+            <span class="topbar-avatar" style="overflow:hidden;">${avatarHtml}</span>
             <span>${user.name}</span>
-            <span class="badge badge-info">${user.role}</span>
           </a>
           <div id="notifDropdown" class="notif-dropdown">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">

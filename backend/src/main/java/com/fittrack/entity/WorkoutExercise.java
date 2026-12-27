@@ -28,6 +28,9 @@ public class WorkoutExercise {
     @Column(name = "rest_time", nullable = false, length = 40)
     private String restTime;
 
+    @Column(nullable = false)
+    private Boolean completed = false;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public WorkoutPlan getWorkoutPlan() { return workoutPlan; }
@@ -40,4 +43,6 @@ public class WorkoutExercise {
     public void setRepetitions(Integer repetitions) { this.repetitions = repetitions; }
     public String getRestTime() { return restTime; }
     public void setRestTime(String restTime) { this.restTime = restTime; }
+    public Boolean getCompleted() { return completed; }
+    public void setCompleted(Boolean completed) { this.completed = completed; }
 }

@@ -1,5 +1,6 @@
 const PaymentsPage = {
   payments: [],
+  activePayBalanceId: null,
 
   async load() {
     const user = FitTrackAPI.getCurrentUser();
@@ -17,6 +18,7 @@ const PaymentsPage = {
 
   render() {
     const user = FitTrackAPI.getCurrentUser();
+    const isMember = user?.role === "MEMBER";
     const q = (document.getElementById("paySearch")?.value || "").toLowerCase();
 
     let rows = this.payments.slice().reverse();
@@ -42,7 +44,8 @@ const PaymentsPage = {
         <td>
           <div style="display:flex;gap:0.4rem;">
             <button class="btn btn-secondary btn-sm" onclick="PaymentsPage.viewReceipt(${p.id})">Receipt</button>
-            ${user?.role !== "MEMBER" && p.paymentStatus !== "REFUNDED" ? `<button class="btn btn-danger btn-sm" onclick="PaymentsPage.refund(${p.id})">Refund</button>` : ""}
+            ${Number(p.balanceAmount) > 0 && p.paymentStatus !== "REFUNDED" ? `<button class="btn btn-primary btn-sm" onclick="PaymentsPage.openPayBalanceModal(${p.id})">Pay Balance</button>` : ""}
+            ${!isMember && p.paymentStatus !== "REFUNDED" ? `<button class="btn btn-danger btn-sm" onclick="PaymentsPage.refund(${p.id})">Refund</button>` : ""}
           </div>
         </td>
       </tr>
@@ -50,33 +53,73 @@ const PaymentsPage = {
   },
 
   async openRecordModal() {
+    const user = FitTrackAPI.getCurrentUser();
+    this.activePayBalanceId = null;
+    document.getElementById("paymentModalTitle").textContent = user?.role === "MEMBER" ? "Make a Payment" : "Record Membership Payment";
+    document.getElementById("payTotal").readOnly = false;
+
     try {
-      const members = await FitTrackAPI.members.getAll();
-      document.getElementById("payMember").innerHTML = members.map(m => `<option value="${m.id}">${m.name} (#${m.id})</option>`).join("");
+      if (user?.role === "MEMBER") {
+        document.getElementById("payMember").innerHTML = `<option value="${user.referenceId}">${user.name} (#${user.referenceId})</option>`;
+        document.getElementById("payMember").disabled = true;
+      } else {
+        const members = await FitTrackAPI.members.getAll();
+        document.getElementById("payMember").innerHTML = members.map(m => `<option value="${m.id}">${m.name} (#${m.id})</option>`).join("");
+        document.getElementById("payMember").disabled = false;
+      }
       document.getElementById("payDate").value = App.todayISO();
       document.getElementById("payTotal").value = 1000;
       document.getElementById("payPaid").value = 1000;
+      document.getElementById("payRef").value = "";
       App.openModal("paymentModal");
     } catch (err) {
       App.toast(err.message, "error");
     }
   },
 
+  openPayBalanceModal(paymentId) {
+    const p = this.payments.find(x => x.id === paymentId);
+    if (!p) return;
+    this.activePayBalanceId = paymentId;
+    document.getElementById("paymentModalTitle").textContent = `Pay Remaining Balance (Invoice #${p.id})`;
+    document.getElementById("payMember").innerHTML = `<option value="${p.member?.id}">${p.member?.name || "Member"}</option>`;
+    document.getElementById("payMember").disabled = true;
+    document.getElementById("payDate").value = App.todayISO();
+    document.getElementById("payTotal").value = p.balanceAmount;
+    document.getElementById("payTotal").readOnly = true;
+    document.getElementById("payPaid").value = p.balanceAmount;
+    document.getElementById("payRef").value = "";
+    App.openModal("paymentModal");
+  },
+
   async save(e) {
     e.preventDefault();
     const btn = e.target.querySelector('button[type="submit"]');
-    await App.withLoading(btn, "Recording...", async () => {
+    await App.withLoading(btn, "Processing...", async () => {
       try {
-        await FitTrackAPI.payments.record({
-          memberId: Number(document.getElementById("payMember").value),
-          totalAmount: Number(document.getElementById("payTotal").value),
-          paidAmount: Number(document.getElementById("payPaid").value),
-          paymentDate: document.getElementById("payDate").value,
-          paymentMethod: document.getElementById("payMethod").value,
-          transactionReference: document.getElementById("payRef").value.trim() || ("TXN-" + Date.now().toString().slice(-6))
-        });
+        const method = document.getElementById("payMethod").value;
+        const ref = document.getElementById("payRef").value.trim() || ("TXN-" + Date.now().toString().slice(-6));
+        const paidAmount = Number(document.getElementById("payPaid").value);
+
+        if (this.activePayBalanceId) {
+          await FitTrackAPI.payments.payBalance(this.activePayBalanceId, {
+            amount: paidAmount,
+            paymentMethod: method,
+            transactionReference: ref
+          });
+          App.toast("Balance payment completed!");
+        } else {
+          await FitTrackAPI.payments.record({
+            memberId: Number(document.getElementById("payMember").value),
+            totalAmount: Number(document.getElementById("payTotal").value),
+            paidAmount,
+            paymentDate: document.getElementById("payDate").value,
+            paymentMethod: method,
+            transactionReference: ref
+          });
+          App.toast("Payment recorded successfully!");
+        }
         App.closeModal("paymentModal");
-        App.toast("Payment recorded in TiDB.");
         await this.load();
       } catch (err) {
         App.toast(err.message, "error");

@@ -63,6 +63,9 @@ public class ProfileController {
         if (req.getNewPassword() != null && !req.getNewPassword().isBlank()) {
             user.setPassword(req.getNewPassword());
         }
+        if (req.getProfilePhoto() != null) {
+            user.setProfilePhoto(req.getProfilePhoto());
+        }
         userRepository.save(user);
 
         Map<String, Object> res = new HashMap<>();

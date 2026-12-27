@@ -12,6 +12,7 @@ public class WorkoutPlanRequest {
     private Long trainerId;
     @NotBlank
     private String workoutName;
+    private String goal;
     private LocalDate workoutDate;
     private String instructions;
     private List<ExerciseDto> exercises;
@@ -38,6 +39,8 @@ public class WorkoutPlanRequest {
     public void setTrainerId(Long trainerId) { this.trainerId = trainerId; }
     public String getWorkoutName() { return workoutName; }
     public void setWorkoutName(String workoutName) { this.workoutName = workoutName; }
+    public String getGoal() { return goal; }
+    public void setGoal(String goal) { this.goal = goal; }
     public LocalDate getWorkoutDate() { return workoutDate; }
     public void setWorkoutDate(LocalDate workoutDate) { this.workoutDate = workoutDate; }
     public String getInstructions() { return instructions; }

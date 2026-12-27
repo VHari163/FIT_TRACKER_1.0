@@ -34,14 +34,21 @@ const MembersPage = {
       return;
     }
 
-    tbody.innerHTML = filtered.map(m => `
+    tbody.innerHTML = filtered.map(m => {
+      let bmiBadge = "";
+      if (m.height && m.weight && m.height > 0) {
+        const hm = m.height / 100;
+        const bmi = (m.weight / (hm * hm)).toFixed(1);
+        bmiBadge = `<br><span class="badge badge-neutral" style="margin-top:3px;">BMI ${bmi}</span>`;
+      }
+      return `
       <tr>
         <td>#${m.id}</td>
         <td><strong>${m.name}</strong><br><small style="color:var(--text-secondary)">${m.email}</small></td>
         <td>${m.phone}</td>
         <td>${m.gender}</td>
         <td>${m.joiningDate}</td>
-        <td>${m.weight ?? "-"} kg / ${m.height ?? "-"} cm</td>
+        <td>${m.weight ?? "-"} kg / ${m.height ?? "-"} cm${bmiBadge}</td>
         <td>${App.statusBadge(m.status)}</td>
         <td>
           ${canEdit ? `
@@ -52,7 +59,8 @@ const MembersPage = {
           ` : `<span style="color:var(--text-muted);font-size:0.8rem;">View Only</span>`}
         </td>
       </tr>
-    `).join("");
+    `;
+    }).join("");
   },
 
   openAdd() {

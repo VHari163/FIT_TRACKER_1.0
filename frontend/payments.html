@@ -49,7 +49,7 @@
   <div id="paymentModal" class="modal-backdrop">
     <div class="modal">
       <div class="modal-header">
-        <h3>Record Membership Payment</h3>
+        <h3 id="paymentModalTitle">Record Membership Payment</h3>
         <button class="btn-icon" onclick="App.closeModal('paymentModal')">✕</button>
       </div>
       <form onsubmit="PaymentsPage.save(event)">
@@ -108,13 +108,13 @@
     </div>
   </div>
 
-  <script src="js/api.js"></script>
-  <script src="js/app.js"></script>
-  <script src="js/payments.js"></script>
+  <script src="js/api.js?v=3"></script>
+  <script src="js/app.js?v=3"></script>
+  <script src="js/payments.js?v=3"></script>
   <script>
     const user = App.renderShell("payments", "Payment Management");
     if (user?.role === "MEMBER") {
-      document.getElementById("recordPayBtn").style.display = "none";
+      document.getElementById("recordPayBtn").textContent = "+ Make Payment";
     }
     PaymentsPage.load();
   </script>

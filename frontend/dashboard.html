@@ -37,6 +37,15 @@
           ]);
 
           body.innerHTML = `
+            <div class="card card-body" style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
+              <strong style="font-size:0.95rem;">Quick Desk Actions</strong>
+              <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                <a href="members.html" class="btn btn-primary btn-sm">+ Register Member</a>
+                <a href="trainers.html" class="btn btn-secondary btn-sm">🏋️ Assign Trainer</a>
+                <a href="attendance.html" class="btn btn-secondary btn-sm">⏱️ Check-In / Out</a>
+                <a href="payments.html" class="btn btn-secondary btn-sm">💳 Record Payment</a>
+              </div>
+            </div>
             <div class="kpi-grid">
               <div class="kpi-card">
                 <span class="kpi-label">Total Members</span>
@@ -125,6 +134,15 @@
           const myWorkouts = workouts.filter(w => w.trainer?.id === trainerId);
 
           body.innerHTML = `
+            <div class="card card-body" style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
+              <strong style="font-size:0.95rem;">Quick Desk Actions</strong>
+              <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                <a href="members.html" class="btn btn-primary btn-sm">+ Register Member</a>
+                <a href="trainers.html" class="btn btn-secondary btn-sm">🏋️ Assign Trainer</a>
+                <a href="attendance.html" class="btn btn-secondary btn-sm">⏱️ Check-In / Out</a>
+                <a href="payments.html" class="btn btn-secondary btn-sm">💳 Record Payment</a>
+              </div>
+            </div>
             <div class="kpi-grid">
               <div class="kpi-card">
                 <span class="kpi-label">Assigned Active Members</span>
@@ -172,6 +190,15 @@
           const activeTrainer = assignments.length ? assignments[0].trainer : null;
 
           body.innerHTML = `
+            <div class="card card-body" style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
+              <strong style="font-size:0.95rem;">Quick Desk Actions</strong>
+              <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                <a href="members.html" class="btn btn-primary btn-sm">+ Register Member</a>
+                <a href="trainers.html" class="btn btn-secondary btn-sm">🏋️ Assign Trainer</a>
+                <a href="attendance.html" class="btn btn-secondary btn-sm">⏱️ Check-In / Out</a>
+                <a href="payments.html" class="btn btn-secondary btn-sm">💳 Record Payment</a>
+              </div>
+            </div>
             <div class="kpi-grid">
               <div class="kpi-card">
                 <span class="kpi-label">My Membership</span>

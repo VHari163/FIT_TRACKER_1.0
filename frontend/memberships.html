@@ -117,8 +117,57 @@
     </div>
   </div>
 
-  <script src="js/api.js?v=2"></script>
-  <script src="js/app.js?v=2"></script>
+  <!-- Upgrade Plan Modal (Member Self-Upgrade + Payment) -->
+  <div id="upgradeModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Upgrade Membership Plan</h3>
+        <button class="btn-icon" onclick="App.closeModal('upgradeModal')">✕</button>
+      </div>
+      <form onsubmit="confirmUpgrade(event)">
+        <div class="modal-body form-grid">
+          <input type="hidden" id="upPlanId">
+          <div class="form-group">
+            <label>Selected Plan</label>
+            <input type="text" id="upPlanName" class="form-control" readonly>
+          </div>
+          <div class="form-group">
+            <label>Amount to Pay (₹)</label>
+            <input type="text" id="upPlanPrice" class="form-control" readonly>
+          </div>
+          <div class="form-group">
+            <label>Start Date</label>
+            <input type="date" id="upStartDate" class="form-control" onchange="updateUpgradeExpiry()" required>
+          </div>
+          <div class="form-group">
+            <label>New Expiry Date</label>
+            <input type="date" id="upExpiryDate" class="form-control" readonly>
+          </div>
+          <div class="form-group">
+            <label>Payment Method *</label>
+            <select id="upPayMethod" class="form-control" required>
+              <option value="UPI">UPI</option>
+              <option value="Credit Card">Credit Card</option>
+              <option value="Debit Card">Debit Card</option>
+              <option value="Bank Transfer">Bank Transfer</option>
+              <option value="Cash">Cash (Pay at Desk)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Transaction Reference</label>
+            <input type="text" id="upPayRef" class="form-control" placeholder="Auto-generated if blank">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="App.closeModal('upgradeModal')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Pay &amp; Upgrade Plan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/api.js?v=3"></script>
+  <script src="js/app.js?v=3"></script>
   <script>
     const user = App.renderShell("memberships", "Memberships & Plans");
     const isMember = user?.role === "MEMBER";
@@ -153,7 +202,9 @@
                 <button class="btn btn-secondary btn-sm" onclick="editPlan(${p.id})">Edit</button>
                 <button class="btn btn-danger btn-sm" onclick="deletePlan(${p.id})">Delete</button>
               </div>
-            ` : ""}
+            ` : `
+              <button class="btn btn-primary btn-sm" style="width:100%;" onclick="openUpgradeModal(${p.id})">Upgrade to ${p.name}</button>
+            `}
           </div>
         `).join("");
 
@@ -265,6 +316,65 @@
       } catch (err) {
         App.toast(err.message, "error");
       }
+    }
+
+    let upgradePlanObj = null;
+
+    function openUpgradeModal(planId) {
+      upgradePlanObj = plansCache.find(p => p.id === planId);
+      if (!upgradePlanObj) return;
+      document.getElementById("upPlanId").value = upgradePlanObj.id;
+      document.getElementById("upPlanName").value = `${upgradePlanObj.name} (${upgradePlanObj.durationDays} Days)`;
+      document.getElementById("upPlanPrice").value = App.formatINR(upgradePlanObj.price);
+      document.getElementById("upStartDate").value = App.todayISO();
+      document.getElementById("upPayRef").value = "";
+      updateUpgradeExpiry();
+      App.openModal("upgradeModal");
+    }
+
+    function updateUpgradeExpiry() {
+      const start = document.getElementById("upStartDate").value;
+      if (upgradePlanObj && start) {
+        document.getElementById("upExpiryDate").value = App.addDaysISO(start, upgradePlanObj.durationDays);
+      }
+    }
+
+    async function confirmUpgrade(e) {
+      e.preventDefault();
+      if (!upgradePlanObj || !user?.referenceId) {
+        App.toast("Member profile reference not found.", "error");
+        return;
+      }
+      const btn = e.target.querySelector('button[type="submit"]');
+      await App.withLoading(btn, "Upgrading...", async () => {
+        try {
+          const startDate = document.getElementById("upStartDate").value;
+          const method = document.getElementById("upPayMethod").value;
+          const ref = document.getElementById("upPayRef").value.trim() || ("UPG-" + Date.now().toString().slice(-6));
+
+          const ms = await FitTrackAPI.memberships.create({
+            memberId: user.referenceId,
+            planId: upgradePlanObj.id,
+            startDate
+          });
+
+          await FitTrackAPI.payments.record({
+            memberId: user.referenceId,
+            membershipId: ms.id,
+            totalAmount: Number(upgradePlanObj.price),
+            paidAmount: Number(upgradePlanObj.price),
+            paymentDate: App.todayISO(),
+            paymentMethod: method,
+            transactionReference: ref
+          });
+
+          App.closeModal("upgradeModal");
+          App.toast(`Upgraded to ${upgradePlanObj.name}! Payment recorded.`);
+          renderAll();
+        } catch (err) {
+          App.toast(err.message, "error");
+        }
+      });
     }
 
     renderAll();

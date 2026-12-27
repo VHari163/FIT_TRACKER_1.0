@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS users (
     role ENUM('ADMIN', 'TRAINER', 'MEMBER', 'RECEPTIONIST') NOT NULL,
     reference_id BIGINT NULL COMMENT 'Links to trainer_id or member_id when applicable',
     status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
+    profile_photo LONGTEXT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
